@@ -1,0 +1,83 @@
+# Illness scripts (v0.4): feature x hypothesis matrix. PHYSICIAN MUST APPROVE every cell (REVIEW_MATRIX.md).
+# A cell says how an observed outcome of a feature moves one hypothesis, as an ORDINAL weight -2..+2 (never a
+# likelihood ratio or a percentage). Empty cell = 0.
+#   boolean feature:     {if_present: n, if_absent: n}
+#   categorical feature: {outcomes: {low: n, normal: n, high: n}}   (exam categories / lab results)
+#   numeric feature:     {outcomes: {"> 5": n}}                     (threshold taken from the cited claim)
+#   when:   optional context that must also hold (AND), e.g. the Whipple-type cell needs nocturnal episodes
+#   src:    claim(s) the weight is read from; review: ai_draft unless a physician has decided it
+# key_features: the feature(s) that must be tested before a must-not-miss hypothesis may be left (selector S2).
+# Belief score of a hypothesis = sum of its fired cells (each traced to cell + source). History-only cap at +1 unless
+# >=2 independent history features from different cells, or exam/lab evidence (physician decision v0.3).
+scripts:
+  H_PANIC_ATTACK_NOCTURNAL:
+    key_features: [F_DREAD, F_PEAK_WITHIN_MINUTES]
+    cells:
+      F_DREAD: {if_present: 1, when: "F_EPISODE_TIMING in [wakes_from_sleep, both]", src: S_CRASKE_2005/C1, basis: review, review: {status: draft, note: "was R_NOCT_PANIC_01 (physician draft)"}}
+      F_PEAK_WITHIN_MINUTES: {if_present: 1, if_absent: -1, src: S_STATPEARLS_PANIC/C1, basis: "diagnostic_criteria (definition)", review: {status: ai_draft}}
+      F_EVENT_AMNESIA: {if_absent: 1, when: "H_PANIC_ATTACK_NOCTURNAL gated", src: S_CRASKE_2005/C2, basis: "review (waking in a state of panic; distinct from sleep terrors)", review: {status: ai_draft}}
+      F_SUBSTANCE_USE: {if_present: -1, src: S_MSD_PANIC/C3, basis: "diagnostic_criteria (not better explained by substance use)", review: {status: ai_draft}}
+
+  H_PANIC_DISORDER:
+    key_features: [F_ANTICIPATORY_WORRY_1MONTH]
+    cells:
+      F_ANTICIPATORY_WORRY_1MONTH: {if_present: 1, src: S_MSD_PANIC/C5, basis: diagnostic_criteria, review: {status: ai_draft}}
+
+  H_HYPOGLYCEMIA:
+    key_features: [F_RELIEF_AFTER_EATING, F_L_GLUCOSE]
+    cells:
+      F_RELIEF_AFTER_EATING: {if_present: 1, when: "F_EPISODE_TIMING in [wakes_from_sleep, both]", src: [S_CRYER_2009/C1, S_DIZON_1999/C1], basis: "guideline + case_series; physician decision v0.3: +1 (relief after eating is non-specific; Whipple needs measured glucose)", review: {status: draft, by: physician, date: "2026-12-01"}}
+      F_GLUCOSE_LOWERING_DRUG_ACCESS: {if_present: 2, src: S_CRYER_2009/C4, basis: "guideline (most common cause)", review: {status: ai_draft}}
+      F_HOURS_SINCE_MEAL: {outcomes: {"> 5": 1}, when: "F_EPISODE_TIMING in [wakes_from_sleep, both]", src: S_ENDOTEXT_HYPO/C3, basis: "textbook (fasting pattern, > 5 h after a meal)", review: {status: ai_draft}}
+      F_L_GLUCOSE: {outcomes: {low: 2, normal: -2}, src: S_CRYER_2009/C1, basis: "guideline (Whipple's triad needs a measured low glucose; normal during an episode = not supported)", review: {status: ai_draft}}
+
+  H_ARRHYTHMIA:
+    # Chest pain is covered by S1. Use palpitations for the separate rhythm-focused S2 check.
+    key_features: [F_PALPITATIONS]
+    cells:
+      F_PALPITATIONS: {if_present: 1, src: [S_MSD_PANIC/C4, S_AAFP_PALP_2024/C2], basis: "review (common comorbid condition; ECG for all palpitations)", review: {status: ai_draft}}
+      F_CHEST_PAIN: {if_present: 1, src: S_NRDP_ANXIETY_2017/C8, basis: "review (cardiac disease with palpitations or chest pain)", review: {status: ai_draft}}
+
+  H_OSA:
+    key_features: [F_SNORING, F_WITNESSED_APNEA_GASPING]
+    cells:
+      F_SNORING: {if_present: 1, src: S_KAPUR_2017/C3, basis: "guideline (clinical evaluation item)", review: {status: ai_draft}}
+      F_WITNESSED_APNEA_GASPING: {if_present: 1, src: S_KAPUR_2017/C3, basis: "guideline (clinical evaluation item)", review: {status: ai_draft}}
+      F_DAYTIME_SLEEPINESS: {if_present: 1, when: "F_SNORING = present OR F_WITNESSED_APNEA_GASPING = present", src: S_KAPUR_2017/C4, basis: "guideline (increased-risk definition)", review: {status: ai_draft}}
+      F_E_OBESITY_NECK: {if_present: 1, src: S_KAPUR_2017/C5, basis: "guideline (obesity = risk condition)", review: {status: ai_draft}}
+      F_E_BP: {outcomes: {high: 1}, src: S_KAPUR_2017/C5, basis: "guideline (hypertension = risk condition)", review: {status: ai_draft}}
+
+  H_SUBSTANCE_OR_WITHDRAWAL:
+    key_features: [F_SUBSTANCE_USE]
+    cells:
+      F_SUBSTANCE_USE: {if_present: 1, src: S_NRDP_ANXIETY_2017/C2, basis: "review (differential table)", review: {status: ai_draft}}
+      F_CAFFEINE_STIMULANT_USE: {if_present: 1, src: S_NRDP_ANXIETY_2017/C3, basis: "review (differential table)", review: {status: ai_draft}}
+      F_ALCOHOL_SEDATIVE_WITHDRAWAL: {if_present: 2, src: S_NRDP_ANXIETY_2017/C2, basis: "review (panic attacks soon after withdrawal)", review: {status: ai_draft}}
+
+  H_THYROTOXICOSIS:
+    key_features: [F_HEAT_INTOLERANCE, F_L_TSH]
+    cells:
+      F_HEAT_INTOLERANCE: {if_present: 1, src: S_NRDP_ANXIETY_2017/C10, basis: "review (differential table signs)", review: {status: ai_draft}}
+      F_WEIGHT_LOSS: {if_present: 1, src: S_NRDP_ANXIETY_2017/C10, basis: "review (differential table signs)", review: {status: ai_draft}}
+      F_E_TREMOR: {if_present: 1, src: S_MSD_HYPERTHYROID/C1, basis: "textbook (sign)", review: {status: ai_draft}}
+      F_E_RESTING_HR: {outcomes: {high: 1}, src: S_MSD_HYPERTHYROID/C1, basis: "textbook (tachycardia is a sign)", review: {status: ai_draft}}
+      F_E_THYROID_SIGNS: {if_present: 2, src: S_MSD_HYPERTHYROID/C2, basis: "textbook (goiter / exophthalmos characterise Graves disease)", review: {status: ai_draft}}
+      F_L_TSH: {outcomes: {low: 2, normal: -2}, src: S_NRDP_ANXIETY_2017/C4, basis: "review (plasma TSH is the test)", review: {status: ai_draft}}
+
+  H_NOCTURNAL_SEIZURE:
+    key_features: [F_TONGUE_BITE, F_POST_EVENT_CONFUSION]
+    cells:
+      F_TONGUE_BITE: {if_present: 2, src: S_NICE_CG109/C3, basis: "guideline (strongly suggestive of epileptic seizure; TLoC scope)", review: {status: ai_draft}}
+      F_POST_EVENT_CONFUSION: {if_present: 1, src: S_NICE_CG109/C3, basis: "guideline (strongly suggestive of epileptic seizure; TLoC scope)", review: {status: ai_draft}}
+
+  H_PARASOMNIA:
+    key_features: [F_EVENT_AMNESIA]
+    cells:
+      F_EVENT_AMNESIA: {if_present: 1, if_absent: -1, src: S_LOPEZ_2023/C2, basis: "review (frequent amnesia in NREM parasomnia)", review: {status: ai_draft}}
+
+  H_PHEOCHROMOCYTOMA:
+    key_features: [F_EPISODIC_HEADACHE]
+    cells:
+      F_EPISODIC_HEADACHE: {if_present: 1, when: "F_PALPITATIONS = present", src: S_NRDP_ANXIETY_2017/C9, basis: "review (differential table signs)", review: {status: ai_draft}}
+      F_KNOWN_HYPERTENSION: {if_present: 1, when: "F_EPISODIC_HEADACHE = present", src: S_NRDP_ANXIETY_2017/C9, basis: "review (differential table signs)", review: {status: ai_draft}}
+      F_E_BP: {outcomes: {high: 1}, when: "F_EPISODIC_HEADACHE = present", src: S_NRDP_ANXIETY_2017/C9, basis: "review (hypertension is a sign)", review: {status: ai_draft}}

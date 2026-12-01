@@ -1,6 +1,6 @@
 # traceable-cad runtime configuration (engineering settings, NOT medical content).
 
-engine_version: "0.1.0"
+engine_version: "0.4.0"
 max_actions: 5
 
 # Default case for the web UI (README "Sample case"). Shown as a pinned "Case" banner; the UI never answers
@@ -17,17 +17,8 @@ cost_cap_usd: 3.0
 # --allow-unpriced is used (then the $ cap cannot be enforced, but this budget still is).
 max_total_tokens: 200000
 
-# Selector heuristic U(a) = D(a) x A(a) x C(a) - B(a). Labelled a heuristic, not information gain.
 selector:
-  # C(a): how reliably the answer to this kind of action maps onto finding ids.
-  mapping_confidence: {history: 0.9, exam: 1.0, lab: 1.0}
-  # B(a): numeric burden for the KB's ordinal burden labels.
-  burden: {low: 0.1, medium: 0.3, high: 0.6}
-  # Burden for auto-generated lab actions (labs.yaml has no burden field). PLACEHOLDER — physician to confirm.
   lab_default_burden: medium
-  # D(a): weight of a `separates` pair that is not yet in the DDx but that some answer would bring in (screening).
-  # Pairs already in the DDx weigh 1. Engineering default — PLACEHOLDER, team to confirm.
-  reachable_pair_weight: 0.5
 
 llm:
   default_models:

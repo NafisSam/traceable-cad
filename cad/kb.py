@@ -22,8 +22,9 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from . import conditions as C
 
-KB_FILES = ["sources", "findings", "hypotheses", "actions", "rules", "plan", "safety_net", "labs"]
-EXTRA_FILES = ["_placeholders", "_draft_machine_conditions", "approach"]
+KB_FILES = ["sources", "findings", "hypotheses", "rules", "plan", "safety_net", "labs"]
+# actions.yaml (legacy / test fixtures) and features.yaml + scripts.yaml (v0.4 illness scripts) are both accepted.
+EXTRA_FILES = ["actions", "features", "scripts", "_placeholders", "_draft_machine_conditions", "approach"]
 SOURCE_STATUSES = {"verified_primary", "verified_secondary", "to_verify", "n/a"}
 CITABLE_STATUSES = {"verified_primary", "verified_secondary"}
 
@@ -150,6 +151,8 @@ class Hypothesis(_M):
     sources: list[str] = Field(default_factory=list)
     status: Optional[str] = None
     review: Optional[dict[str, Any]] = None
+    key_features: list[str] = Field(default_factory=list)   # set from scripts.yaml
+    next_steps: list[str] = Field(default_factory=list)     # plan.yaml step ids
 
     @property
     def placeholder(self) -> bool:
@@ -178,10 +181,32 @@ class Action(_M):
     always_ask_source: Optional[str] = None   # claim that says this item must be asked (required if always_ask)
     status: Optional[str] = None              # "PLACEHOLDER ..." = inert, never selected
     review: Optional[dict[str, Any]] = None
+    red_flag: bool = False                    # selector S1
+    requires: Optional[str] = None            # follow-up condition (features.yaml)
+    feature: Optional[str] = None             # finding id this action observes
 
     @property
     def placeholder(self) -> bool:
         return is_placeholder(self.status)
+
+
+class Feature(_M):
+    id: str                                   # == finding id
+    action: str
+    type: Literal["history", "exam"]
+    question: dict[str, str]
+    requires: Optional[str] = None
+    red_flag: bool = False
+    burden: Literal["low", "medium", "high"] = "low"
+    source: Optional[str] = None
+    status: Optional[str] = None
+    review: Optional[dict[str, Any]] = None
+
+    def to_action(self) -> "Action":
+        cond = f"{self.id} = unknown" + (f" AND ({self.requires})" if self.requires else "")
+        return Action(id=self.action, type=self.type, text=self.question, eligible_when=cond, updates=[self.id],
+                      burden=self.burden, source=self.source, status=self.status, review=self.review,
+                      red_flag=self.red_flag, requires=self.requires, feature=self.id)
     status: Optional[str] = None              # "PLACEHOLDER ..." = inert, never selected
     review: Optional[dict[str, Any]] = None
 
@@ -271,6 +296,8 @@ class Lab(_M):
     indicated_when: Optional[str] = None
     source: Optional[str] = None
     burden: Optional[str] = None
+    outcome_finding: Optional[str] = None     # categorical finding set to low | normal | high
+    question: Optional[dict[str, str]] = None
 
     @property
     def is_template(self) -> bool:
@@ -305,6 +332,7 @@ class KB:
     warnings: list[str] = field(default_factory=list)
     kb_hash: str = ""
     approach: dict = field(default_factory=dict)
+    scripts: dict = field(default_factory=dict)
 
     # -------- helpers
     def ast(self, text: Optional[str]) -> Optional[C.Node]:
@@ -367,12 +395,61 @@ def _hash_kb(root: Path) -> str:
 
 
 def _lab_to_action(lab: Lab, burden: str) -> Action:
+    updates = [y.finding for y in lab.yields_findings] + ([lab.outcome_finding] if lab.outcome_finding else [])
+    cond = lab.indicated_when
+    if cond and lab.outcome_finding:
+        cond = f"{lab.outcome_finding} = unknown AND ({cond})"
     return Action(
         id=f"A_L_{lab.id}", type="lab",
-        text={"en": f"{lab.name} ({lab.unit})", "fa": f"{lab.name} ({lab.unit})"},
-        eligible_when=lab.indicated_when,
-        updates=[y.finding for y in lab.yields_findings],
-        burden=lab.burden or burden, source=lab.source, lab_id=lab.id, phase="lab")
+        text=lab.question or {"en": f"{lab.name} ({lab.unit})", "fa": f"{lab.name} ({lab.unit})"},
+        eligible_when=cond, updates=updates, feature=lab.outcome_finding, requires=lab.indicated_when,
+        burden=lab.burden or burden, source=lab.source, lab_id=lab.id, phase="lab",
+        status=lab.model_extra.get("status"), review=lab.model_extra.get("review"))
+
+
+def _outcome_condition(fid: str, key: str) -> str:
+    if key == "if_present":
+        return f"{fid} = present"
+    if key == "if_absent":
+        return f"{fid} = absent"
+    k = str(key).strip()
+    if k[:1] in "<>":
+        return f"{fid} {k}"
+    return f"{fid} = {k}"
+
+
+def _slug(k: str) -> str:
+    return {"if_present": "present", "if_absent": "absent"}.get(k, str(k).replace(">", "gt").replace("<", "lt")
+                                                                  .replace(" ", "").replace(".", "_"))
+
+
+def compile_scripts(scripts: dict, errors: list[str]) -> list[dict]:
+    """scripts.yaml cells -> traced score rules. Empty / zero cells produce nothing."""
+    out = []
+    for hid, sc in (scripts or {}).items():
+        for fid, cell in ((sc or {}).get("cells") or {}).items():
+            vals = {}
+            for k in ("if_present", "if_absent"):
+                if cell.get(k) is not None:
+                    vals[k] = cell[k]
+            for k, v in (cell.get("outcomes") or {}).items():
+                vals[k] = v
+            if not vals:
+                errors.append(f"scripts.yaml {hid} x {fid}: empty cell (omit it instead)")
+            for k, v in vals.items():
+                if not isinstance(v, int) or not -2 <= v <= 2:
+                    errors.append(f"scripts.yaml {hid} x {fid} [{k}]: value must be an integer -2..+2")
+                    continue
+                if v == 0:
+                    continue
+                when = _outcome_condition(fid, k)
+                if cell.get("when"):
+                    when = f"({when}) AND ({cell['when']})"
+                out.append({"id": f"C_{hid}__{fid}__{_slug(k)}", "when": when,
+                            "then": {"hypothesis": hid, "delta": v}, "basis": cell.get("basis"),
+                            "source": cell.get("src"), "review": cell.get("review"),
+                            "cell": {"hypothesis": hid, "feature": fid, "outcome": k, "value": v}})
+    return out
 
 
 def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: str = "medium") -> KB:
@@ -410,13 +487,17 @@ def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: 
         return out
 
     ph = raw.get("_placeholders", {}) or {}
+    scripts = (raw.get("scripts") or {}).get("scripts") or {}
+    compiled = compile_scripts(scripts, errors)
     sources = models(Source, raw["sources"].get("sources"), "source")
     findings = models(Finding, BUILTIN_FINDINGS + list(raw["findings"].get("findings") or [])
                       + list(ph.get("findings") or []), "finding")
     hyps = models(Hypothesis, list(raw["hypotheses"].get("hypotheses") or []) + list(ph.get("hypotheses") or []),
                   "hypothesis")
-    actions = models(Action, raw["actions"].get("actions"), "action")
-    rules = models(Rule, raw["rules"].get("rules"), "rule")
+    actions = models(Action, (raw.get("actions") or {}).get("actions"), "action")
+    features = models(Feature, (raw.get("features") or {}).get("features"), "feature")
+    actions += [f.to_action() for f in features]
+    rules = models(Rule, list(raw["rules"].get("rules") or []) + compiled, "rule")
     steps = models(PlanStep, list(raw["plan"].get("plan_steps") or []) + list(ph.get("plan_steps") or []), "plan step")
     sn = models(SafetyNetItem, raw["safety_net"].get("safety_net"), "safety_net")
     labs_all = models(Lab, raw["labs"].get("labs"), "lab")
@@ -456,6 +537,24 @@ def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: 
         kb.labs[lab.id] = lab
         act = _lab_to_action(lab, lab_default_burden)
         kb.actions[act.id] = act
+
+    # illness scripts: key features per hypothesis; features must be findings
+    for f in features:
+        if f.id not in kb.findings:
+            errors.append(f"feature {f.id}: not a finding id")
+    for hid, sc in scripts.items():
+        if hid not in kb.hypotheses:
+            errors.append(f"scripts.yaml: unknown hypothesis {hid}")
+            continue
+        kb.hypotheses[hid].key_features = list((sc or {}).get("key_features") or [])
+        for fid in kb.hypotheses[hid].key_features + list(((sc or {}).get("cells") or {})):
+            if fid not in kb.findings:
+                errors.append(f"scripts.yaml {hid}: unknown feature {fid}")
+    kb.scripts = scripts
+    for h in kb.hypotheses.values():
+        for pid in h.next_steps:
+            if pid not in kb.plan_steps:
+                errors.append(f"hypothesis {h.id}: next_step {pid} is not a plan step")
 
     # published approach: the ordered algorithm assigns each action's phase
     appr = raw.get("approach", {}) or {}

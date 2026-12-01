@@ -1,4 +1,4 @@
-# Open PLACEHOLDER items (as of build 0.2, 2026-12-01)
+# Open PLACEHOLDER items (as of build 0.4, 2026-12-01)
 
 Each item below needs the physician (P), the team (T) or the organizer (O).
 The items marked **⚠** change what the system outputs today.
@@ -49,11 +49,12 @@ row by row in `REVIEW_QUEUE.md` for approval.
 14. O/P — L_CBC_DIFF, L_IRON_PROFILE, L_LFT, L_RENAL are candidates. **Reference ranges and `indicated_when` are PLACEHOLDER**
     because the MSD reference-range page did not expose the table and no fetched source gives an indication for this presentation. They are never
     eligible, and any value is interpreted as `indeterminate` (never "normal"). Fill them from the organizer's list.
-15. O — `L_TEMPLATE` is kept as the template. TSH is a plan step (P_TSH_ROUTINE), not a lab action, until the organizer's list arrives.
+15. O/P - L_TSH and L_GLUCOSE_EPISODE accept a reference range with the reported result. Confirm the
+    organizer's reference ranges and indications. L_TEMPLATE is an inert example.
 
 ## Exam items
-16. P — `A_E_HR`, `A_E_SBP`, `A_E_DBP` (split from A_E_PULSE_BP) are inert PLACEHOLDER actions, because no fetched source gives a threshold
-    for this presentation, so no rule can use V_HR/V_SBP/V_DBP.
+16. P - Review resting heart rate, BP, obesity/neck, tremor and thyroid-sign features and their matrix
+    cells. A_E_ORTHOSTATIC_DROP is an inert PLACEHOLDER.
 
 ## Draft machine translations (`kb/_draft_machine_conditions.yaml`)
 17. P — Approve every `applies_when` / `do_not_use_when` / `safety_net_show_when` expression. `expr: null` (never applicable):
@@ -61,10 +62,8 @@ row by row in `REVIEW_QUEUE.md` for approval.
 18. P/linguist — Categorical synonym map: `F_EPISODE_TIMING.wakes_from_sleep` ← «از خواب پریدم», «نصف شب».
 
 ## Selector / engineering
-19. T — Selector constants in `config.yaml` (C: history 0.9 / exam 1.0 / lab 1.0; B: low 0.1 / medium 0.3 / high 0.6) are
-    engineering defaults. `lab_default_burden: medium` is a PLACEHOLDER.
-20. T — The 5-action cap and strict phase order: the official case uses Q1 safety, Q2–Q3 core, Q4–Q5 discriminating. More
-    core items would crowd out the discriminating questions.
+19. T - Confirm the urgency weights, score tiers, ungated multiplier and two-point lead threshold.
+20. T/P - Confirm the five-action cap and review the key-feature assignments and weights in REVIEW_MATRIX.md.
 
 ## Organizer / operations
 21. T — LLM prices in `config.yaml`: see the Phase 3 entry in CHANGELOG.md. Unpriced models need `--allow-unpriced`, and the token budget

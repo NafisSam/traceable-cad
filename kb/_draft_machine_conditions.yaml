@@ -60,6 +60,11 @@ applies_when:            # sources.yaml `applies_when` -> engine applicability c
     expr: "TRUE"
     note: "v0.2: 'panic-like presentation' is this system's scope (every patient), so the source applies to every case."
     review: {status: ai_draft}
+  S_MSD_HYPERTHYROID:
+    from_text: "suspected hyperthyroidism"
+    expr: "TRUE"
+    note: "v0.4: signs/tests are used only inside the H_THYROTOXICOSIS script (cells fire on exam/lab findings); scope = system scope."
+    review: {status: ai_draft}
   S_MSD_PANIC:
     from_text: "panic-like presentation (system scope)"
     expr: "TRUE"

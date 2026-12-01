@@ -149,6 +149,10 @@ def build_context(kb: KB, run: RunData, cfg: dict, model_id: str, usage: Optiona
         "dropped": dropped,
         "ledger": build_ledger(kb, run, dropped),
         "counterfactuals": cfs,
+        "strategy_log": [{"idx": st.idx, "action_id": st.action_id, "strategy": st.selection["phase"],
+                          "name": st.selection["phases"][st.selection["phase"]]["name"],
+                          "reason": st.selection["phase_reason"], "top3": st.selection.get("top3", [])}
+                         for st in run.steps],
         "unexplained": unexplained_findings(kb, run, kept),
         "considered": considered_not_prioritised(kb, ev, kept_ids, nt_ids, dropped_ids),
         "not_indicated": not_indicated(kb, ev),

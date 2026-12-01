@@ -16,6 +16,32 @@ labs:
     indicated_when: "<hypothesis gate>"   # not indicated -> selector cannot choose it
     source: "<source_id/claim_id>"
 
+  # v0.4 indicated labs (AI-drafted). Reference range: typed with the value (e.g. "TSH 0.1 mIU/L (0.4-4.0)"),
+  # otherwise none in the KB -> indeterminate. The result sets `outcome_finding` = low | normal | high.
+  - id: L_TSH
+    name: "Plasma TSH"
+    unit: "mIU/L"
+    ref_range: {low: null, high: null, source: "typed with the value (reporting laboratory)"}
+    noise_band: 0.0
+    outcome_finding: F_L_TSH
+    indicated_when: "H_THYROTOXICOSIS gated"
+    question: {en: "Lab: plasma TSH result (value, unit and the lab's reference range)?", fa: "آزمایش: نتیجه TSH پلاسما (مقدار، واحد و محدوده مرجع آزمایشگاه)؟"}
+    source: S_NRDP_ANXIETY_2017/C4
+    burden: medium
+    review: {status: ai_draft}
+  - id: L_GLUCOSE_EPISODE
+    name: "Plasma glucose during a symptomatic episode"
+    unit: "mg/dL"
+    alt_units: {mmol/L: 18.0}
+    ref_range: {low: null, high: null, source: "typed with the value (reporting laboratory)"}
+    noise_band: 0.0
+    outcome_finding: F_L_GLUCOSE
+    indicated_when: "H_HYPOGLYCEMIA gated"
+    question: {en: "Lab: plasma glucose measured during an episode (value, unit and reference range)?", fa: "آزمایش: قند پلاسما در حین حمله (مقدار، واحد و محدوده مرجع)؟"}
+    source: S_CRYER_2009/C1
+    burden: medium
+    review: {status: ai_draft}
+
   # v0.2 candidates (AI-drafted). No fetched source gave reference ranges (the MSD reference-range page fetched
   # 2026-12-01 did not expose the table) or an indication for this presentation, so ranges and indicated_when are
   # PLACEHOLDER: these labs are never eligible and any value is interpreted as indeterminate.

@@ -7,6 +7,10 @@
 {% for ph, v in manifest.phases.items() %}
   {{ L.phases }} {{ ph }}: {{ v.status }} — {{ v.detail }}
 {% endfor %}
+{% for s in strategy_log %}
+  Q{{ s.idx }} {{ s.action_id }} [{{ s.strategy }} {{ s.name }}] {{ s.reason }}
+{% if s.top3 %}    {{ L.top_candidates }} {% for c in s.top3 %}{{ c.action_id }} ({{ c.separation }}){% if not loop.last %}, {% endif %}{% endfor %}
+{% endif %}{% endfor %}
 {% if pathways %}
 
 -- {{ L.pathways }} --

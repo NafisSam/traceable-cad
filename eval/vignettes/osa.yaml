@@ -5,7 +5,7 @@ id: osa
 status: ai_draft
 category: obstructive sleep apnea
 lang: en
-statement: I wake up at night gasping and scared.
+statement: I wake up at night gasping. I snore loudly.
 intake:
   age: 47
   sex: male
@@ -15,6 +15,7 @@ answers:
   A_H_DAYTIME_SLEEPINESS: yes, I fall asleep at work
   A_H_DREAD: 'yes'
   A_H_SUBSTANCE_USE: 'no'
+  A_E_BMI_NECK: "yes"
 default_answer: I don't know
 expected:
   ddx: PLACEHOLDER — physician to fill

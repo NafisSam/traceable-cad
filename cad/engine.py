@@ -271,6 +271,10 @@ class Engine:
                 chain.notes.append("rule review status: draft")
             if is_ai_draft(r):
                 chain.notes.append(AI_DRAFT_NOTE)
+            cell = (r.model_extra or {}).get("cell")
+            if cell:
+                chain.notes.append(f"matrix cell scripts.yaml: {cell['hypothesis']} x {cell['feature']} "
+                                   f"[{cell['outcome']}] = {cell['value']:+d}")
             res.fired.append(r.id)
             t = r.rtype
             if t == "safety":

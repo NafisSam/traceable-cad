@@ -175,6 +175,38 @@ findings:
     source: S_MSD_PANIC/C5
     review: {status: ai_draft}
 
+  # ---------------------------------------------------------------- v0.4 exam / lab features (examiner records a category)
+  - id: F_E_RESTING_HR
+    value_type: categorical
+    values: [low, normal, high]
+    review: {status: ai_draft}
+  - id: F_E_BP
+    value_type: categorical
+    values: [low, normal, high]
+    review: {status: ai_draft}
+  - id: F_E_ORTHOSTATIC_DROP
+    value_type: boolean
+    review: {status: ai_draft}
+  - id: F_E_OBESITY_NECK
+    value_type: boolean
+    review: {status: ai_draft}
+  - id: F_E_TREMOR
+    value_type: boolean
+    review: {status: ai_draft}
+  - id: F_E_THYROID_SIGNS
+    value_type: boolean
+    review: {status: ai_draft}
+  - id: F_L_TSH
+    value_type: categorical
+    values: [low, normal, high]
+    note: "Set only by the deterministic lab interpreter (L_TSH)."
+    review: {status: ai_draft}
+  - id: F_L_GLUCOSE
+    value_type: categorical
+    values: [low, normal, high]
+    note: "Set only by the deterministic lab interpreter (L_GLUCOSE_EPISODE)."
+    review: {status: ai_draft}
+
   - id: V_HR
     value_type: numeric
     unit: "beats/min"

@@ -101,7 +101,7 @@ pre { white-space:pre-wrap; background:var(--code); padding:8px; border-radius:6
     <div class="grid">
       <div>
         <div class="card">
-          <div><span class="counter" id="counter">Q 1/5</span> · <span class="phase" id="phase">core</span> <span class="tag" id="qtype"></span></div>
+          <div><span class="counter" id="counter">Q 1/5</span> · <span class="phase" id="phase"></span> <span class="tag" id="qtype"></span></div>
           <div class="q" id="question" dir="auto"></div>
           <textarea id="answer" dir="auto" placeholder="Type the patient's answer…"></textarea>
           <div style="margin-top:8px"><button class="primary" id="send">Send</button> <span class="muted" id="send-msg"></span></div>
@@ -277,8 +277,7 @@ function renderHistory(steps) {
 }
 
 function cand(c) {
-  return `<code>${esc(c.action_id)}</code> <span class="phase">${esc(c.phase)}</span> U=${c.U} (D=${c.D} × A=${c.A} × C=${c.C} − B=${c.B})`
-       + (c.always_ask ? ' <span class="tag">always_ask</span>' : "") + `<div class="muted">${esc(c.reason)}</div>`;
+  return `<code>${esc(c.action_id)}</code><div class="muted">${esc(c.reason)}</div>`;
 }
 
 function render(r) {
@@ -291,8 +290,11 @@ function render(r) {
     $("phase").textContent = q.phase;
     $("qtype").textContent = q.type;
     $("question").textContent = q.text;
+    const strategy = sel.phases[sel.phase];
+    const top3 = sel.top3.map(c => `<li><code>${esc(c.action_id)}</code> (${esc(c.separation)})</li>`).join("");
     $("why-body").innerHTML =
-      `<div><b>chosen:</b> ${cand(sel.chosen)}</div><div class="muted">${esc(sel.phase_reason)}</div>`
+      `<div><b>${esc(sel.phase)} ${esc(strategy.name)}</b></div><div>${esc(sel.phase_reason)}</div>`
+      + (top3 ? `<div><b>Top candidates by separation</b></div><ol>${top3}</ol>` : "")
       + `<div><b>source:</b> ${srcLink(q.source) || '<span class="muted">none</span>'}</div>`
       + `<div><b>rejected:</b></div><ul>` + (sel.rejected.length ? sel.rejected.map(c => `<li>${cand(c)}</li>`).join("") : "<li class='muted'>none</li>") + "</ul>"
       + (sel.chosen.changes && sel.chosen.changes.length ? `<div><b>answers that would change the decision:</b></div><ul>`

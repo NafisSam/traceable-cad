@@ -48,6 +48,13 @@ Verbatim excerpts (<= 25 words each) read on the date shown. The runtime never c
 - url: https://www.nice.org.uk/guidance/cg109/chapter/Recommendations
 - fetched_on: 2026-12-01
 
+## C8 — Rec 1.1.2.1
+> lying and standing blood pressure if clinically appropriate
+
+- claim (KB paraphrase): In TLoC assessment record vital signs and lying and standing blood pressure if clinically appropriate.
+- url: https://www.nice.org.uk/guidance/cg109/chapter/Recommendations
+- fetched_on: 2026-12-01
+
 ## C7 — Rec 1.2.2.1 (last sentence)
 > Do not routinely use EEG in the investigation of TLoC
 

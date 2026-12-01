@@ -39,11 +39,21 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <div class="card">
   <div><b>Q{{ s.idx }}</b> <code>{{ s.action_id }}</code> <span class="tag">{{ s.type }}</span> — {{ s.question }}</div>
   <div>{{ L.answer }}: «<span dir="auto">{{ s.answer }}</span>»</div>
-  <div class="muted">{{ L.chosen }} [{{ s.selection.phase }}]: {{ s.selection.chosen.reason }} — {{ s.selection.phase_reason }}</div>
   {% for r in s.selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}
 </div>
 {% endfor %}
 <div class="card"><b>{{ L.stop }}:</b> {{ manifest.stop_reason }}
+{% if strategy_log %}
+<h3>{{ L.strategy_log }}</h3>
+<ol>
+{% for s in strategy_log %}
+<li><code>{{ s.action_id }}</code> <b>{{ s.strategy }} {{ s.name }}</b>
+<div>{{ s.reason }}</div>
+{% if s.top3 %}<div>{{ L.top_candidates }} {% for c in s.top3 %}<code>{{ c.action_id }}</code> ({{ c.separation }}){% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+</li>
+{% endfor %}
+</ol>
+{% endif %}
 {% if manifest.phases %}<div><b>{{ L.phases }}:</b></div><ul>{% for ph, v in manifest.phases.items() %}<li><code>{{ ph }}</code>: {{ v.status }} — {{ v.detail }}</li>{% endfor %}</ul>{% endif %}
 {% if final_selection %}{% for r in final_selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}{% endif %}
 </div>

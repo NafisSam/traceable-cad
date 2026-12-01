@@ -1,6 +1,7 @@
 """Conditional plan + patient safety-net.
 
-A plan step is emitted only if its `indication` fired (or a safety rule forced it). Steps are sorted by
+A plan step needs a current differential hypothesis that lists it and a satisfied indication,
+unless a safety rule forces it. Steps are sorted by
 `order` (1 safety -> 2 urgent exclusion -> 3 targeted -> 4 tests -> 5 follow-up -> 6 safety-net), with
 branches (IF/THEN, rendered for the clinician, not evaluated) and `must_not`.
 """
@@ -15,6 +16,7 @@ from .trace import Chain, OutputLine
 
 def build_plan(kb: KB, engine: Engine, res: EngineResult, store: FindingStore) -> list[OutputLine]:
     ctx = res.ctx
+    next_steps = {pid for hid in res.output for pid in kb.hypotheses[hid].next_steps}
     lines: list[tuple[int, int, OutputLine]] = []
     for i, (pid, step) in enumerate(kb.plan_steps.items()):
         chains: list[Chain] = []
@@ -23,7 +25,7 @@ def build_plan(kb: KB, engine: Engine, res: EngineResult, store: FindingStore) -
             chains.append(Chain(link=f"force:{src.link}", link_kind="forced", condition=f"forced by {src.link}",
                                 citations=[engine.citation(s, ctx) for s in step.sources], upstream=[src]))
         ast = kb.ast(step.indication) if step.indication else None
-        if ast is not None:
+        if ast is not None and pid in next_steps:
             ok, atoms = C.evaluate(ast, ctx)
             if ok:
                 chains.append(Chain(link=f"indication:{pid}", link_kind="indication", condition=step.indication,

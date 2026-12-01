@@ -30,7 +30,7 @@ Terminal alternative: `python -m cad --mock-llm` (asks for the statement, then a
 | Findings | present / absent / unknown + certainty + verbatim patient span. Timing/context are first-class findings. |
 | Hypotheses | 8-10, scoped to panic-like episodes (esp. waking from sleep). Each has a `gate`; ungated = never output. |
 | Weights | Ordinal -2..+2 with `basis` label. No invented likelihood ratios, no "% probability". |
-| Action selection | 1) safety rules  2) eligible actions only  3) U(a) = D(a) x A(a) x C(a) - B(a) (pairwise separation x changes-management x mapping confidence - burden). Labelled a heuristic, not information gain. Show the top 2 rejected actions with reasons. |
+| Action selection | Four ordered strategies: red flags, must-not-miss key features, differential separation, and leader confirmation. Logs show the three highest-separation candidates. |
 | Stopping | Decision stability (no remaining action can change urgency, pathway, indicated tests or safety advice) -> `stop_reason`. |
 | Labs | Deterministic; raw value kept; unit required; borderline = indeterminate; "on the list" != indicated. |
 | Plan | IF/THEN tree; a step is emitted only if its indication fired; fixed order (safety -> urgent exclusion -> targeted -> tests -> follow-up -> safety-net). |
@@ -122,10 +122,9 @@ For real LLM extraction omit `--mock-llm` (`scripts\serve.ps1 -Llm`). The server
 (run `python -m cad` once to create it). Sessions are kept in memory, in one process.
 
 ## Tests and CI
-`python -m pytest -q` runs 111 tests. They cover KB validation, conditions, unknown≠absent, Persian negation, labs, audit, the phased
-selector, always_ask limits, intake and applicability-unknown, replay, the API and UI endpoints, the no-auto-answer guard, the
-provider cost cap and token budget, steps.jsonl, gloss, allowed_ids, evidence (every cited claim quoted), the review queue,
-and the 15 vignettes. `.github/workflows/tests.yml` runs them plus a mock end-to-end run and `kb_tools.py check` on every push.
+`python -m pytest -q` covers KB validation, strategy order and adaptivity, labs, intake, audit, replay, API and UI behavior,
+evidence and generated review files. The suite also runs all 15 vignettes.
+
 ## API key setup
 On the first run without `--mock-llm`, the program asks for the provider (`anthropic` or `openrouter`), the API key
 (hidden input) and the model id, then writes `.env` (git-ignored). See `.env.example`. To change them, edit or delete
@@ -152,12 +151,12 @@ All medical content lives in `kb/*.yaml`. The engine validates it at start-up (`
 
 Free-text conditions don't stop the run. They make the item inert and are listed as warnings in the report.
 
-**Evidence-built KB (v0.2):** every claim in `sources.yaml` has a verbatim `quote` (≤25 words), `url` and `fetched_on`, or
-an explicit `quote: PLACEHOLDER`. `kb/approach.yaml` is the published approach (safety → core → discriminating → lab). It
-assigns each action's `phase`, and the loader refuses a mismatch. `always_ask` needs `always_ask_source` (a fetched claim), and the KB
-allows at most 2. Items marked `review: {status: ai_draft}` were drafted by the AI build from fetched sources. They are listed in
-`REVIEW_QUEUE.md` and badged "AI-drafted, pending physician review" in the report and UI. After editing the KB, run
-`python scripts/kb_tools.py review-queue` and `python scripts/kb_tools.py corpus`; a test fails if you forget.
+**Evidence-built KB.** Claims in sources.yaml carry a fetched quote, URL and date, or an explicit PLACEHOLDER.
+The feature catalog in kb/features.yaml defines questions and their prerequisites. The illness scripts in
+kb/scripts.yaml define ordinal evidence cells and key features. Each nonzero cell compiles to a traceable rule.
+AI-drafted entries and matrix cells are listed in REVIEW_QUEUE.md and REVIEW_MATRIX.md for physician review.
+After editing the KB, run the review-queue, review-matrix and corpus commands in scripts/kb_tools.py.
+The check command verifies all three generated outputs.
 
 Two files were added by the software build. Neither contains medical judgement, and both need physician sign-off:
 - `kb/_placeholders.yaml`: inert stubs for ids the draft KB references but does not define (`F_GLUCOSE_LOWERING_DRUG_ACCESS`,
@@ -179,7 +178,7 @@ eligible only when `indicated_when` holds.
 Each run writes `runs/<timestamp>/`:
 - `report.html`: DDx, plan, safety-net, uncertainty ledger, counterfactuals, dropped lines, manifest;
 - `transcript.json`: every extraction, for replay;
-- `manifest.json`: model id, KB hash, engine version, actions, stop_reason, phases, intake, tokens/cost, report sha256;
+- `manifest.json`: model id, KB hash, engine version, actions, stop_reason, strategy statuses, intake, tokens/cost, report sha256;
 - `steps.jsonl`: one line per pipeline step (intake, kb_load, lang_detect, normalize, extract [llm/code], validate,
   store_update, safety_rules, applicability, scoring, gates, plan, select, ask, stop, audit, render), with an input hash and summary,
   output summary, rule ids, tokens, cost and ms. The UI shows it as "Pipeline log".
@@ -198,11 +197,25 @@ Every output line has a collapsible **Trace**:
   citation with a citable status, or applicability. Removed lines appear under *Lines dropped by the audit gate* with
   the reason.
 
-How the selector works: actions are taken in algorithm order, phase by phase (safety → core → discriminating → lab). The
-selector picks from the lowest phase that still has an action with A>0 or `always_ask`. Inside a phase it ranks by
-U(a) = D x A x C − B, a heuristic, **not** information gain. D counts pairs already in the DDx fully, and pairs that an answer would
-bring in at `reachable_pair_weight`. Ties go round-robin over the approach's hypothesis groups. A is found by simulating each
-possible answer and checking whether it changes the pathway, DDx membership/priority, the indicated plan/tests or the
-safety-net. The run stops when no eligible action can change any of those (`decision_stable`), or after 5 actions.
+### Interview selector
+
+The selector considers unasked questions whose eligibility conditions hold. A follow-up becomes eligible
+when its prerequisite is observed. Each turn uses up to five actions and checks strategies in order.
+
+1. **S1 Red flag.** Ask the first eligible red flag in knowledge-base order.
+2. **S2 Must-not-miss coverage.** Check one key feature for each eligible must-not-miss hypothesis in the
+   current differential. Higher urgency takes precedence, followed by higher score and knowledge-base order.
+3. **S3 Differential separation.** Compare the three highest-ranked plausible hypotheses, including those
+   that a simulated answer can bring into the differential. For each history or exam action, find the range
+   of each pair's score difference across answers. The score includes one point for being in the output.
+   Weight the ranges by both hypotheses' urgency, score tier and gate status, then sum them. Ask the action
+   with the highest positive sum.
+4. **S4 Leader confirmation.** If S3 finds no separating action, choose an indicated exam or lab with
+   the largest simulated change for the leader. If the leader is at least two score points ahead, try S4
+   once for that leader before stopping with leader_clear.
+
+The selector can also stop at the action cap, when no action is eligible, or when the decision is stable.
+Question logs record the strategy, reason and top three candidates by separation. The plan draws from the
+next_steps of current differential hypotheses whose indications hold, plus any plan step forced by safety rules.
 
 Open PLACEHOLDER items are listed in `PLACEHOLDERS.md`.
