@@ -1,9 +1,12 @@
 {% macro tline(line) -%}
-{% for ch in line.chains %}{% for e in ch.all_evidence() %}«{{ e.span }}» → {{ e.finding_id }}={{ e.state }}{% if e.value is not none %}({{ e.value }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %} → {{ ch.link }} → {% for c in ch.citations %}{{ c.ref }}{% if c.applicable %} ✓{% else %} ✗{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %} | {% endif %}{% endfor %}
+{% for ch in line.chains %}{% for e in ch.all_evidence() %}«{{ e.span }}» → {{ e.finding_id }}={{ e.state }}{% if e.value is not none %}({{ e.value }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %} → {{ ch.link }} → {% for c in ch.citations %}{{ c.ref }}{% if c.applicability_unknown %} ?(applicability unknown){% elif c.applicable %} ✓{% else %} ✗{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %} | {% endif %}{% endfor %}
 {%- endmacro %}
 ==================== {{ L.title }} ====================
 {{ L.stop }}: {{ manifest.stop_reason }}
 {{ L.actions }}: {{ manifest.actions_used }}/{{ manifest.max_actions }} {{ manifest.actions }}
+{% for ph, v in manifest.phases.items() %}
+  {{ L.phases }} {{ ph }}: {{ v.status }} — {{ v.detail }}
+{% endfor %}
 {% if pathways %}
 
 -- {{ L.pathways }} --

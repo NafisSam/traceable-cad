@@ -1,0 +1,27 @@
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
+id: true_nocturnal_panic
+status: ai_draft
+category: true nocturnal panic
+lang: en
+statement: I keep waking up at night with intense fear and a sense of doom, my heart
+  pounding.
+intake:
+  age: 28
+  sex: female
+answers:
+  A_H_PEAK_MINUTES: yes, it peaks within a couple of minutes
+  A_H_SUBSTANCE_USE: 'no'
+  A_H_EVENT_AMNESIA: no, I remember everything
+  A_H_CAFFEINE: 'no'
+  A_H_SNORING: 'no'
+  A_H_WITNESSED_APNEA: 'no'
+  A_H_ANTICIPATORY_WORRY: yes, for two months I worry about the next one
+  A_H_CHEST_PAIN: 'no'
+  A_H_HEAT_INTOLERANCE: 'no'
+  A_H_WEIGHT_LOSS: 'no'
+default_answer: I don't know
+expected:
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

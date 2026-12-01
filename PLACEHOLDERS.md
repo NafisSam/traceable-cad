@@ -1,41 +1,75 @@
-# Open PLACEHOLDER items (as of build 0.1.0, 2026-11-24)
+# Open PLACEHOLDER items (as of build 0.2, 2026-12-01)
 
-The software adds no medical content. Each item below needs the physician (P), the team (T) or the organizer (O).
-The items marked **⚠** change what the official case outputs today.
+Each item below needs the physician (P), the team (T) or the organizer (O).
+The items marked **⚠** change what the system outputs today.
+AI-drafted medical content (BUILD_SPEC v3 Phase 2) is **not** a placeholder. It is sourced and quoted, and it is listed
+row by row in `REVIEW_QUEUE.md` for approval.
+
+## Resolved in v0.2 (kept for the record)
+- `S_NICE_CG113` duplicate `status:` key: fixed. `--kb-lenient` is no longer needed anywhere.
+- H_ARRHYTHMIA had no `prove` claim, so it was always dropped. It now has `prove` (S_NRDP_ANXIETY_2017/C8).
+- SN_LOC had no claim id and no show_when. It now cites S_NICE_CG109/C5 with a draft show_when.
+- P_TLOC_INITIAL, H_PANIC_DISORDER, F_GLUCOSE_LOWERING_DRUG_ACCESS and V_HR/V_SBP/V_DBP were stubs. They are now real (AI-drafted) entries.
+- P_PANIC_CARE had a free-text indication. The indication is now machine-readable.
+- A missing age silently disabled sources. Now an unknown demographic gives `applicability: unknown (missing D_AGE)`:
+  the line is kept and flagged, the case is listed in the ledger, and safety rules are never dropped. The UI and API also require age and sex.
+- "How to rule out" was missing. Every hypothesis now has `how_to_rule_out` with a source claim.
+- Persian text for plan, branches, `must_not`, prove and rule-out: written (AI-drafted, needs a translator's check).
 
 ## Blocking / safety-relevant
-1. **⚠ P — `sources.yaml` S_NICE_CG113 has `status:` twice** (`verified_secondary`, then `verified_primary`). The KB is refused until this is fixed (`--kb-lenient` keeps the last value).
-2. **⚠ P — H_ARRHYTHMIA has no `prove` claim.** Its gate has no claim-level citation, so the audit gate **drops this must-not-miss item** from every output. Add `prove` (or a dedicated gate citation).
-3. **⚠ P — Gate citation policy (plan Q4, draft):** a DDx line's gate is traced to the hypothesis' **first `prove` claim**. Confirm, or add an explicit `gate_source` per hypothesis.
-4. **⚠ P — SN_LOC** cites `S_NICE_CG109` without a claim id, and has no machine "when to show" condition. It is **never shown**. Add a claim id and fill `safety_net_show_when.SN_LOC` in `kb/_draft_machine_conditions.yaml`.
-5. **⚠ P — P_TLOC_INITIAL** (forced by R_SAFETY_LOC_UNCERTAIN_01) is a stub with no text or source. When LOC is present/uncertain, the TLOC pathway fires but the plan step is dropped. Also define what pathway `TLOC` means for the output.
-6. **⚠ P — P_PANIC_CARE** indication contains free text (`acute physical causes addressed`), so it never fires. Also, CG113's `applies_when` ("adults with GAD or panic disorder") requires H_PANIC_DISORDER, which is a stub.
-7. **P — Missing age disables sources.** Draft applicability uses `D_AGE`. If the statement gives no age, sources with an age condition don't apply, so their rules (including the safety rule R_SAFETY_LOC_UNCERTAIN_01) do not fire. The event is logged. Decide whether that is acceptable.
+1. **⚠ P — Gate citation policy (draft):** a DDx line's gate is traced to the hypothesis' **first `prove` claim**. Confirm,
+   or add an explicit `gate_source` per hypothesis. (`differential_source` now records why the hypothesis is in scope.)
+2. **⚠ P — Review every AI-drafted item** in `REVIEW_QUEUE.md`. Report lines that depend on them carry the badge
+   "AI-drafted, pending physician review".
+3. **⚠ P — NICE CG113 date:** the page fetched on 2026-12-01 says "Last updated: 15 June 2020". The v0.1 note about an April 2026
+   renumbering was not confirmed. The recommendation numbers used (1.3.2, 1.3.6, 1.3.9, 1.3.12, 1.3.20, 1.3.25, 1.3.36) match
+   that page.
+4. **⚠ P — CG113 applicability (draft):** extended to `D_AGE > 17 AND (H_PANIC_DISORDER in output OR H_PANIC_ATTACK_NOCTURNAL in
+   output)`, reading "(... or panic attacks)" and rec 1.3.6 as covering a panic attack. Confirm.
+5. **P — SN_LOC for pure presyncope:** the advice is shown for near-fainting, but its CG109 claim applies only when LOC is present
+   or uncertain. So for "felt faint, did not faint" the line is dropped by the audit gate (visible under dropped lines).
+   Decide whether another source should back it.
 
-## KB stubs (`kb/_placeholders.yaml`)
-8. P — `F_GLUCOSE_LOWERING_DRUG_ACCESS` (used in the H_HYPOGLYCEMIA gate), `V_HR`, `V_SBP`, `V_DBP` (units?), `H_PANIC_DISORDER`, `P_TLOC_INITIAL`.
-9. P — Hypotheses and findings listed in the KB comments are not yet written: H_OSA, H_SUBSTANCE_OR_WITHDRAWAL, H_THYROTOXICOSIS, H_NOCTURNAL_SEIZURE, H_ANEMIA, H_PHEOCHROMOCYTOMA, H_PE; F_SNORING_WITNESSED_APNEA, F_STIMULANT_OR_DRUG_USE, … (see `findings.yaml`).
+## Claims without a fetched quote (`quote: PLACEHOLDER`)
+6. P — `S_ACC_SYNCOPE_2017/C1` (status to_verify, not cited): the full text was not opened.
+7. P — `S_AAFP_PALP_2024/C1` (the "about 40%" figure): not found in the abstract or SORT text that were fetched. Not cited by any rule.
+8. P — `S_AAFP_FPE_2026_PALP/C1`: the page was not fetched. Not cited by any rule. S_AAFP_PALP_2024/C2 carries the fetched ECG recommendation.
+9. P — `S_ENDOTEXT_HYPO/C1` (Whipple threshold <55 mg/dL): NBK355894 mentions <55 mg/dL only as a 72-h fast end-point
+   in men. Not cited by any rule.
+10. P — `S_DSM5TR` claims are quoted from MSD Manual's account of DSM-5-TR (`quote_via: S_MSD_PANIC`), not from the manual itself.
+
+## Not added (no fetched source supports them for this presentation)
+11. P — **H_ANEMIA**: no fetched source lists anemia as a differential of panic-like or nocturnal awakening episodes.
+12. P — **H_PE**: StatPearls lists pulmonary embolism in the panic-disorder differential, but there is no trigger finding in
+    the KB, and S_AHA_PE_2026 has no claims or machine applicability.
+13. P — Thyroid: the ATA 2016 guideline abstract (PMID 27521067) was fetched but has no usable sentence. TSH testing is cited from
+    S_NRDP_ANXIETY_2017/C4.
+
+## Labs (`kb/labs.yaml`, `organizer_list: pending`)
+14. O/P — L_CBC_DIFF, L_IRON_PROFILE, L_LFT, L_RENAL are candidates. **Reference ranges and `indicated_when` are PLACEHOLDER**
+    because the MSD reference-range page did not expose the table and no fetched source gives an indication for this presentation. They are never
+    eligible, and any value is interpreted as `indeterminate` (never "normal"). Fill them from the organizer's list.
+15. O — `L_TEMPLATE` is kept as the template. TSH is a plan step (P_TSH_ROUTINE), not a lab action, until the organizer's list arrives.
+
+## Exam items
+16. P — `A_E_HR`, `A_E_SBP`, `A_E_DBP` (split from A_E_PULSE_BP) are inert PLACEHOLDER actions, because no fetched source gives a threshold
+    for this presentation, so no rule can use V_HR/V_SBP/V_DBP.
 
 ## Draft machine translations (`kb/_draft_machine_conditions.yaml`)
-10. P — Approve every `applies_when` / `do_not_use_when` expression. `expr: null` (never applicable): S_KAPUR_2017, S_NRDP_ANXIETY_2017, S_AHA_PE_2026, S_PHYSICIAN.
-11. P — `SN_HYPO_CHECK` is shown when `H_HYPOGLYCEMIA in output` (draft).
-12. P/linguist — Categorical synonym map: `F_EPISODE_TIMING.wakes_from_sleep` ← «از خواب پریدم», «نصف شب».
+17. P — Approve every `applies_when` / `do_not_use_when` / `safety_net_show_when` expression. `expr: null` (never applicable):
+    S_AHA_PE_2026, S_PHYSICIAN. System-scope sources (MSD, StatPearls, Nat Rev Dis Primers) use `TRUE`.
+18. P/linguist — Categorical synonym map: `F_EPISODE_TIMING.wakes_from_sleep` ← «از خواب پریدم», «نصف شب».
 
-## Missing fields the output format needs
-13. P — "How to rule out" is missing for every hypothesis; only `rule_out_limits` exists.
-14. P/translator — Persian text is missing for plan `do`/branches/`must_not`, `prove.how` and `rule_out_limits`. The fa report shows the English text tagged `[EN — PLACEHOLDER fa]`.
-15. P — `S_PHYSICIAN` has no claims and status `n/a`. It is cited by A_E_PULSE_BP.
-
-## Selector consequences of the current draft KB
-16. P — No rule uses `F_HOURS_SINCE_MEAL`, `V_*` or `F_PALPITATIONS` as a finding to update. So `A_H_HOURS_SINCE_MEAL` and `A_E_PULSE_BP` can never change the decision, and are never asked.
-17. P — `A_E_PULSE_BP` asks for pulse **and** blood pressure (3 findings). Should it be split to follow "one action = one item"?
-18. T — Selector constants in `config.yaml` (C: history 0.9 / exam 1.0 / lab 1.0; B: low 0.1 / medium 0.3 / high 0.6) are engineering defaults. `lab_default_burden: medium` is a PLACEHOLDER.
+## Selector / engineering
+19. T — Selector constants in `config.yaml` (C: history 0.9 / exam 1.0 / lab 1.0; B: low 0.1 / medium 0.3 / high 0.6) are
+    engineering defaults. `lab_default_burden: medium` is a PLACEHOLDER.
+20. T — The 5-action cap and strict phase order: the official case uses Q1 safety, Q2–Q3 core, Q4–Q5 discriminating. More
+    core items would crowd out the discriminating questions.
 
 ## Organizer / operations
-19. O — `labs.yaml` holds only `L_TEMPLATE`. Fill it from the organizer's lab list (unit, alt_units, ref_range, noise_band, yields_findings, indicated_when, source).
-20. T — LLM prices in `config.yaml` are null (unverified). Confirm the exact OpenRouter id for the Gemma model.
-21. P — Every rule has `review.status: draft`, or no review at all.
+21. T — LLM prices in `config.yaml`: see the Phase 3 entry in CHANGELOG.md. Unpriced models need `--allow-unpriced`, and the token budget
+    `max_total_tokens` is always enforced. Confirm the exact OpenRouter id for the Gemma model.
+22. P — v0.1 rules keep `review.status: draft`. v0.2 items have `ai_draft`.
 
 ## Eval
-22. P — Three adversarial vignettes are PLACEHOLDER: Persian negation, unknown≠absent, LOC uncertain. README asks for 15–20 vignettes in total (noisy labs, early stop, …).
-23. P — `official_case.yaml`: `expected` is PLACEHOLDER; check the wording of the scripted answers.
+23. P — `expected` is PLACEHOLDER in every vignette (physician scores blind first). Check the wording of the scripted answers.

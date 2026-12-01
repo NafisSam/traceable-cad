@@ -1,0 +1,21 @@
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
+id: substance_withdrawal
+status: ai_draft
+category: substance / caffeine / alcohol withdrawal
+lang: en
+statement: Since last week I wake up at night terrified, trembling and sweating.
+intake:
+  age: 39
+  sex: male
+answers:
+  A_H_DREAD: 'yes'
+  A_H_SUBSTANCE_USE: yes, I drink alcohol most days
+  A_H_ALCOHOL_WITHDRAWAL: yes, I stopped drinking five days ago
+  A_H_CAFFEINE: 'no'
+  A_H_PEAK_MINUTES: 'yes'
+default_answer: I don't know
+expected:
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

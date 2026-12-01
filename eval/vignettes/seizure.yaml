@@ -1,0 +1,22 @@
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
+id: seizure
+status: ai_draft
+category: nocturnal seizure
+lang: en
+statement: I wake up at night frightened, and my husband says I was jerking; I don't
+  remember it.
+intake:
+  age: 25
+  sex: female
+answers:
+  A_H_EVENT_AMNESIA: yes, I don't remember the episode
+  A_H_TONGUE_BITE: yes, my tongue was bitten
+  A_H_POST_EVENT_CONFUSION: yes, I was confused for a while
+  A_H_DREAD: 'yes'
+  A_H_SUBSTANCE_USE: 'no'
+default_answer: I don't know
+expected:
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

@@ -7,7 +7,7 @@ branches (IF/THEN, rendered for the clinician, not evaluated) and `must_not`.
 from __future__ import annotations
 
 from . import conditions as C
-from .engine import Engine, EngineResult
+from .engine import AI_DRAFT_NOTE, Engine, EngineResult, is_ai_draft
 from .kb import KB
 from .state import FindingStore
 from .trace import Chain, OutputLine
@@ -32,6 +32,9 @@ def build_plan(kb: KB, engine: Engine, res: EngineResult, store: FindingStore) -
                                     upstream=engine._upstream(atoms, res)))
         if not chains:
             continue
+        if is_ai_draft(step):
+            for ch in chains:
+                ch.notes.append(AI_DRAFT_NOTE)
         branches = [{"if": b.if_, "then": b.then, "source": b.source,
                      "citation": (engine.citation(b.source, ctx).__dict__ if b.source else None)}
                     for b in step.branches]
@@ -55,7 +58,8 @@ def build_safety_net(kb: KB, engine: Engine, res: EngineResult, store: FindingSt
         chain = Chain(link=f"show_when:{sid}", link_kind="show_when", condition=txt,
                       evidence=engine._evidence(atoms, store),
                       citations=[engine.citation(item.source, ctx)] if item.source else [],
-                      upstream=engine._upstream(atoms, res), notes=["show_when is a DRAFT machine expression"])
+                      upstream=engine._upstream(atoms, res), notes=["show_when is a DRAFT machine expression"]
+                      + ([AI_DRAFT_NOTE] if is_ai_draft(item) else []))
         out.append(OutputLine(kind="safety_net", id=sid, chains=[chain], data={
             "trigger": item.trigger, "instruction": item.instruction, "urgency": item.urgency}))
     return out

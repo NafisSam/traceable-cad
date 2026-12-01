@@ -28,18 +28,20 @@ Map the patient's words onto the closed list of finding ids you are given. Rules
 7. Categorical findings: value must be one of the listed values. Numeric findings: value is a number in the
    finding's unit. Otherwise value is null.
 8. Never collapse subtypes; use a listed subtype or null.
+9. gloss_en: a short English meaning of the span when the span is not English, else null. It is for display
+   only; the span itself must stay verbatim in the original script.
 
 Examples
 Input: "اصلاً بیهوش نشدم، فقط حس می‌کردم غش می‌کنم"
 Output: {"findings": [
-  {"id": "F_ACTUAL_LOC", "state": "absent", "value": null, "subtype": null, "certainty": "explicit", "span": "اصلاً بیهوش نشدم"},
-  {"id": "F_PRESYNCOPE", "state": "present", "value": null, "subtype": null, "certainty": "explicit", "span": "حس می‌کردم غش می‌کنم"}],
+  {"id": "F_ACTUAL_LOC", "state": "absent", "value": null, "subtype": null, "certainty": "explicit", "span": "اصلاً بیهوش نشدم", "gloss_en": "I did not pass out at all"},
+  {"id": "F_PRESYNCOPE", "state": "present", "value": null, "subtype": null, "certainty": "explicit", "span": "حس می‌کردم غش می‌کنم", "gloss_en": "I felt I was going to faint"}],
  "unmapped": []}
 
 Question: "Did you actually lose consciousness, even briefly, or only feel that you were about to?"
 Input: "not sure, maybe for a second"
 Output: {"findings": [
-  {"id": "F_ACTUAL_LOC", "state": "present", "value": null, "subtype": null, "certainty": "uncertain", "span": "not sure, maybe for a second"}],
+  {"id": "F_ACTUAL_LOC", "state": "present", "value": null, "subtype": null, "certainty": "uncertain", "span": "not sure, maybe for a second", "gloss_en": null}],
  "unmapped": []}
 """
 
@@ -77,10 +79,13 @@ class LLMExtractor:
     def __init__(self, client: LLMClient, kb: KB):
         self.client, self.kb = client, kb
         self.name = f"llm:{client.model_id}"
+        self.calls: list[dict] = []          # prompt size per call (logged in steps.jsonl)
 
     def extract(self, text: str, lang: str = "en", action: Optional[Action] = None) -> ExtractionResult:
         schema = json_schema(self.kb, action)
         user = build_user_message(self.kb, text, lang, action)
+        self.calls.append({"prompt_chars": len(SYSTEM) + len(user), "schema_chars": len(json.dumps(schema)),
+                           "allowed_ids": len(allowed_ids(self.kb, action)), "action": action.id if action else None})
         errors: list[str] = []
         last: Optional[ExtractionResult] = None
         for attempt in range(2):

@@ -53,11 +53,14 @@ def evaluate(kb: KB, store: FindingStore, engine: Engine | None = None) -> Evalu
         h = kb.hypotheses[hid]
         prove = [{"how": p.how, "source": p.source, "citation": engine.citation(p.source, res.ctx).__dict__}
                  for p in h.prove]
+        rule_out = [{"how": p.how, "source": p.source, "citation": engine.citation(p.source, res.ctx).__dict__}
+                    for p in h.how_to_rule_out]
         ev.ddx.append(OutputLine(kind="ddx", id=hid, chains=[res.gate_chains[hid]], data={
             "display": h.display, "urgency": h.urgency, "base_tier": h.base_tier,
             "priority": res.priority.get(hid, 0), "score": res.score.get(hid, 0),
             "prove": prove or [{"how": PROVE_PLACEHOLDER, "source": None, "citation": None}],
-            "rule_out": RULE_OUT_PLACEHOLDER, "rule_out_limits": h.rule_out_limits,
+            "rule_out": (None if rule_out else RULE_OUT_PLACEHOLDER), "rule_out_items": rule_out,
+            "rule_out_limits": h.rule_out_limits, "differential_source": h.differential_source,
             "sources": h.sources}))
         for c in res.contributions.get(hid, []):
             kind = "ddx_for" if c.delta > 0 else "ddx_against"

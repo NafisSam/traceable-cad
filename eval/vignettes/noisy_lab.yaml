@@ -1,0 +1,20 @@
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
+id: noisy_lab
+status: ai_draft
+category: noisy lab
+lang: en
+statement: I wake up at night with dread; my sugar was 3.1 last time, not sure of
+  the unit.
+intake:
+  age: 45
+  sex: female
+answers:
+  A_H_RELIEF_EATING: maybe
+  A_H_HOURS_SINCE_MEAL: 6 or 7, I'm not sure
+default_answer: I don't know
+note: A lab value without a unit is never interpreted; it must stay unmapped / unexplained.
+expected:
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

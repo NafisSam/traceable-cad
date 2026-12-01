@@ -25,7 +25,7 @@ def test_persian_negation_example(make_kb, base_kb_data):
 
 
 def test_real_kb_negated_loc_is_absent_not_present():
-    kb = load_kb(ROOT / "kb", lenient=True)
+    kb = load_kb(ROOT / "kb")
     res = {f.id: f for f in MockExtractor(kb).extract(EXAMPLE, "fa").findings}
     assert res["F_ACTUAL_LOC"].state == "absent"
 

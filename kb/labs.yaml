@@ -1,5 +1,8 @@
 # Filled ONLY from the organizer's lab list (pending). Deterministic interpretation, no LLM.
-# Rules: keep raw value; never infer a missing unit; borderline (within `noise_band` of a limit) = indeterminate.
+# Rules: keep raw value; never infer a missing unit; borderline (within `noise_band` of a limit) = indeterminate;
+# no reference range = indeterminate (never "normal").
+# organizer_list: pending — the official list may change; every entry below is a candidate, not an order.
+organizer_list: pending
 labs:
   - id: L_TEMPLATE
     name: "<from organizer list>"
@@ -12,3 +15,35 @@ labs:
       - {if: "> high", finding: "<F_...>"}
     indicated_when: "<hypothesis gate>"   # not indicated -> selector cannot choose it
     source: "<source_id/claim_id>"
+
+  # v0.2 candidates (AI-drafted). No fetched source gave reference ranges (the MSD reference-range page fetched
+  # 2026-12-01 did not expose the table) or an indication for this presentation, so ranges and indicated_when are
+  # PLACEHOLDER: these labs are never eligible and any value is interpreted as indeterminate.
+  - id: L_CBC_DIFF
+    name: "CBC with differential (hemoglobin)"
+    unit: "g/dL"
+    ref_range: {low: null, high: null, source: "PLACEHOLDER — reference range not fetched"}
+    indicated_when: null
+    status: "PLACEHOLDER — indication not found in a fetched source for panic-like presentations"
+    review: {status: ai_draft}
+  - id: L_IRON_PROFILE
+    name: "Iron profile (ferritin)"
+    unit: "ng/mL"
+    ref_range: {low: null, high: null, source: "PLACEHOLDER — reference range not fetched"}
+    indicated_when: null
+    status: "PLACEHOLDER"
+    review: {status: ai_draft}
+  - id: L_LFT
+    name: "Liver function tests (ALT)"
+    unit: "U/L"
+    ref_range: {low: null, high: null, source: "PLACEHOLDER — reference range not fetched"}
+    indicated_when: null
+    status: "PLACEHOLDER"
+    review: {status: ai_draft}
+  - id: L_RENAL
+    name: "Renal function (creatinine)"
+    unit: "mg/dL"
+    ref_range: {low: null, high: null, source: "PLACEHOLDER — reference range not fetched"}
+    indicated_when: null
+    status: "PLACEHOLDER"
+    review: {status: ai_draft}

@@ -20,6 +20,7 @@ class Evidence:
     action_id: Optional[str] = None
     question: Optional[str] = None
     answer: Optional[str] = None
+    gloss_en: Optional[str] = None
 
     @classmethod
     def from_obs(cls, ob: Optional[Observation], fid: str) -> "Evidence":
@@ -27,7 +28,7 @@ class Evidence:
             return cls(finding_id=fid, state="unknown")
         return cls(finding_id=fid, state=ob.state, value=ob.value, certainty=ob.certainty, span=ob.span,
                    origin=ob.origin, action_idx=ob.action_idx, action_id=ob.action_id,
-                   question=ob.question, answer=ob.answer)
+                   question=ob.question, answer=ob.answer, gloss_en=ob.gloss_en)
 
 
 @dataclass
@@ -41,6 +42,8 @@ class Citation:
     applicable: bool
     applicability_note: str = ""
     note: str = ""
+    applicability_unknown: bool = False      # fired, but a missing demographic made applies_when undecidable
+    review_status: Optional[str] = None      # e.g. ai_draft (pending physician review)
 
     def problems(self) -> list[str]:
         p = []

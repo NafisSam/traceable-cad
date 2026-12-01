@@ -32,17 +32,19 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 
 <h2>{{ L.statement }}</h2>
 <div class="card stmt" dir="auto">{{ run.statement }}</div>
+<div class="muted">intake: {% if run.intake %}{% for k, v in run.intake.items() %}{{ k }}={{ v }} {% endfor %}{% else %}{{ L.none }}{% endif %}</div>
 
 <h2>{{ L.actions }} ({{ run.steps|length }}/{{ manifest.max_actions }})</h2>
 {% for s in run.steps %}
 <div class="card">
   <div><b>Q{{ s.idx }}</b> <code>{{ s.action_id }}</code> <span class="tag">{{ s.type }}</span> — {{ s.question }}</div>
   <div>{{ L.answer }}: «<span dir="auto">{{ s.answer }}</span>»</div>
-  <div class="muted">{{ L.chosen }}: {{ s.selection.chosen.reason }}</div>
+  <div class="muted">{{ L.chosen }} [{{ s.selection.phase }}]: {{ s.selection.chosen.reason }} — {{ s.selection.phase_reason }}</div>
   {% for r in s.selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}
 </div>
 {% endfor %}
 <div class="card"><b>{{ L.stop }}:</b> {{ manifest.stop_reason }}
+{% if manifest.phases %}<div><b>{{ L.phases }}:</b></div><ul>{% for ph, v in manifest.phases.items() %}<li><code>{{ ph }}</code>: {{ v.status }} — {{ v.detail }}</li>{% endfor %}</ul>{% endif %}
 {% if final_selection %}{% for r in final_selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}{% endif %}
 </div>
 
@@ -63,7 +65,8 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
   <ul>{% for e in d['against'] %}<li><code>{{ e.data.rule }}</code> {{ "%+d"|format(e.data.delta) }}{{ T.trace(e, L) }}</li>{% endfor %}</ul>
   <div><b>{{ L.prove }}:</b></div>
   <ul>{% for p in h.prove %}<li>{{ p.how|tr(lang) }}{% if p.source %} <code>{{ p.source }}</code>{% endif %}</li>{% endfor %}</ul>
-  <div><b>{{ L.rule_out }}:</b> {{ h.rule_out }}</div>
+  <div><b>{{ L.rule_out }}:</b>{% if not h.rule_out_items %} {{ h.rule_out }}{% endif %}</div>
+  {% if h.rule_out_items %}<ul>{% for p in h.rule_out_items %}<li>{{ p.how|tr(lang) }} <code>{{ p.source }}</code></li>{% endfor %}</ul>{% endif %}
   <div><b>{{ L.limits }}:</b> {{ (h.rule_out_limits or 'PLACEHOLDER — physician to fill')|tr(lang) }}</div>
 </div>
 {% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
@@ -83,6 +86,10 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <div class="card"><span class="tag">{{ s.data.urgency }}</span> {{ s.data.instruction|tr(lang) }}{{ T.trace(s, L) }}</div>
 {% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
 
+<h2>{{ L.unexplained }}</h2>
+{% for u in unexplained %}<div class="card">{% if u.finding %}<code>{{ u.finding }}</code> {% endif %}«<span dir="auto">{{ u.span }}</span>» <span class="muted">[{{ u.origin }}] {{ u.reason }}</span></div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
 <h2>{{ L.counterfactuals }}</h2>
 {% for c in counterfactuals %}
 <div class="card"><div><b>Q{{ c.idx }}</b> <code>{{ c.action_id }}</code> — «{{ c.answer }}»</div>
@@ -100,6 +107,8 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <div><b>{{ L.uncertain }}:</b> {% for u in ledger.uncertain %}<code>{{ u.finding }}</code> «{{ u.span }}» {% else %}{{ L.none }}{% endfor %}</div>
 <div><b>{{ L.applicability }}:</b>{% if not ledger.applicability %} {{ L.none }}{% endif %}</div>
 <ul>{% for e in ledger.applicability %}<li><code>{{ e.rule }}</code> {{ e.event }} {{ e.source }} — {{ e.detail }}</li>{% endfor %}</ul>
+<div><b>{{ L.applicability_unknown }}:</b>{% if not ledger.applicability_unknown %} {{ L.none }}{% endif %}</div>
+<ul>{% for e in ledger.applicability_unknown %}<li class="warn"><code>{{ e.line }}</code> via <code>{{ e.link }}</code> {{ e.source }} — {{ e.detail }}</li>{% endfor %}</ul>
 <div><b>{{ L.excluded }}:</b>{% if not ledger.excluded %} {{ L.none }}{% endif %}</div>
 <ul>{% for e in ledger.excluded %}<li><code>{{ e.hypothesis }}</code>: {% for b in e.blocks %}<code>{{ b.rule }}</code> {{ b.reason }} {% endfor %}</li>{% endfor %}</ul>
 <div><b>{{ L.unmapped }}:</b> {% for u in ledger.unmapped %}«{{ u }}» {% else %}{{ L.none }}{% endfor %}</div>

@@ -23,7 +23,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from . import conditions as C
 
 KB_FILES = ["sources", "findings", "hypotheses", "actions", "rules", "plan", "safety_net", "labs"]
-EXTRA_FILES = ["_placeholders", "_draft_machine_conditions"]
+EXTRA_FILES = ["_placeholders", "_draft_machine_conditions", "approach"]
 SOURCE_STATUSES = {"verified_primary", "verified_secondary", "to_verify", "n/a"}
 CITABLE_STATUSES = {"verified_primary", "verified_secondary"}
 
@@ -31,9 +31,14 @@ CITABLE_STATUSES = {"verified_primary", "verified_secondary"}
 BUILTIN_FINDINGS = [
     {"id": "D_AGE", "value_type": "numeric", "unit": "year", "builtin": True,
      "note": "Engine demographic: age in years, from the patient statement."},
-    {"id": "D_SEX", "value_type": "categorical", "values": ["female", "male"], "builtin": True,
-     "note": "Engine demographic, from the patient statement."},
+    {"id": "D_SEX", "value_type": "categorical", "values": ["female", "male", "other"], "builtin": True,
+     "note": "Engine demographic, from the patient statement or the intake form."},
 ]
+
+
+DEMOGRAPHICS = ("D_AGE", "D_SEX")
+PHASES = ("safety", "core", "discriminating", "lab")
+MAX_ALWAYS_ASK = 2
 
 
 class KBError(Exception):
@@ -90,6 +95,9 @@ class Claim(_M):
     text: str
     locator: Optional[str] = None
     status: Optional[str] = None
+    quote: Optional[str] = None          # verbatim (<=25 words) from the fetched source
+    url: Optional[str] = None
+    fetched_on: Optional[str] = None
 
 
 class Source(_M):
@@ -121,8 +129,11 @@ class Finding(_M):
         return is_placeholder(self.status)
 
 
+Text = Union[str, dict]          # plain text or {en, fa}
+
+
 class Prove(_M):
-    how: str
+    how: Text
     source: str
 
 
@@ -133,9 +144,12 @@ class Hypothesis(_M):
     base_tier: Optional[str] = None
     gate: Optional[str] = None
     prove: list[Prove] = Field(default_factory=list)
-    rule_out_limits: Optional[str] = None
+    how_to_rule_out: list[Prove] = Field(default_factory=list)
+    rule_out_limits: Optional[Text] = None
+    differential_source: Optional[str] = None     # claim that lists this as a differential of panic-like episodes
     sources: list[str] = Field(default_factory=list)
     status: Optional[str] = None
+    review: Optional[dict[str, Any]] = None
 
     @property
     def placeholder(self) -> bool:
@@ -159,6 +173,21 @@ class Action(_M):
     burden: Literal["low", "medium", "high"] = "low"
     source: Optional[str] = None
     lab_id: Optional[str] = None
+    phase: Literal["safety", "core", "discriminating", "lab"] = "discriminating"
+    always_ask: bool = False
+    always_ask_source: Optional[str] = None   # claim that says this item must be asked (required if always_ask)
+    status: Optional[str] = None              # "PLACEHOLDER ..." = inert, never selected
+    review: Optional[dict[str, Any]] = None
+
+    @property
+    def placeholder(self) -> bool:
+        return is_placeholder(self.status)
+    status: Optional[str] = None              # "PLACEHOLDER ..." = inert, never selected
+    review: Optional[dict[str, Any]] = None
+
+    @property
+    def placeholder(self) -> bool:
+        return is_placeholder(self.status)
 
 
 class Rule(_M):
@@ -188,8 +217,8 @@ class Rule(_M):
 
 
 class Branch(_M):
-    if_: str = Field(alias="if")
-    then: str
+    if_: Text = Field(alias="if")
+    then: Text
     source: Optional[str] = None
 
 
@@ -197,9 +226,9 @@ class PlanStep(_M):
     id: str
     order: int
     indication: Optional[str] = None
-    do: str
+    do: Text
     branches: list[Branch] = Field(default_factory=list)
-    must_not: Optional[str] = None
+    must_not: Optional[Text] = None
     source: Union[str, list[str], None] = None
     status: Optional[str] = None
 
@@ -272,6 +301,7 @@ class KB:
     asts: dict[str, Optional[C.Node]] = field(default_factory=dict)   # condition text -> AST (None = unparseable)
     warnings: list[str] = field(default_factory=list)
     kb_hash: str = ""
+    approach: dict = field(default_factory=dict)
 
     # -------- helpers
     def ast(self, text: Optional[str]) -> Optional[C.Node]:
@@ -339,7 +369,7 @@ def _lab_to_action(lab: Lab, burden: str) -> Action:
         text={"en": f"{lab.name} ({lab.unit})", "fa": f"{lab.name} ({lab.unit})"},
         eligible_when=lab.indicated_when,
         updates=[y.finding for y in lab.yields_findings],
-        burden=lab.burden or burden, source=lab.source, lab_id=lab.id)
+        burden=lab.burden or burden, source=lab.source, lab_id=lab.id, phase="lab")
 
 
 def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: str = "medium") -> KB:
@@ -423,6 +453,74 @@ def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: 
         kb.labs[lab.id] = lab
         act = _lab_to_action(lab, lab_default_burden)
         kb.actions[act.id] = act
+
+    # published approach: the ordered algorithm assigns each action's phase
+    appr = raw.get("approach", {}) or {}
+    kb.approach = appr
+    for step in appr.get("approach") or []:
+        ph = step.get("phase")
+        if ph not in PHASES:
+            errors.append(f"approach.yaml: unknown phase {ph!r}")
+            continue
+        nodes = list(step.get("nodes") or [])
+        for g in step.get("groups") or []:
+            if g.get("hypothesis") and g["hypothesis"] not in kb.hypotheses:
+                errors.append(f"approach.yaml: unknown hypothesis {g['hypothesis']}")
+            nodes += list(g.get("nodes") or [])
+        for n in nodes:
+            aid = n.get("action")
+            a = kb.actions.get(aid)
+            if a is None:
+                errors.append(f"approach.yaml: unknown action {aid}")
+                continue
+            if "phase" in a.model_fields_set and a.phase != ph:
+                errors.append(f"action {aid}: phase {a.phase!r} in actions.yaml but {ph!r} in approach.yaml")
+            a.phase = ph
+            if n.get("source"):
+                _check_ref(kb, n["source"], f"approach node {aid}", errors, warnings, need_claim=True)
+        for pid in step.get("plan_steps") or []:
+            if pid not in kb.plan_steps:
+                errors.append(f"approach.yaml: unknown plan step {pid}")
+    if appr:
+        placed = {n.get("action") for st in appr.get("approach") or []
+                  for n in list(st.get("nodes") or []) + [x for g in st.get("groups") or [] for x in g.get("nodes") or []]}
+        for aid, a in kb.actions.items():
+            if a.type != "lab" and aid not in placed:
+                errors.append(f"action {aid} is not placed in approach.yaml")
+
+    # published approach: the ordered algorithm assigns each action's phase
+    appr = raw.get("approach", {}) or {}
+    kb.approach = appr
+    for step in appr.get("approach") or []:
+        ph = step.get("phase")
+        if ph not in PHASES:
+            errors.append(f"approach.yaml: unknown phase {ph!r}")
+            continue
+        nodes = list(step.get("nodes") or [])
+        for g in step.get("groups") or []:
+            if g.get("hypothesis") and g["hypothesis"] not in kb.hypotheses:
+                errors.append(f"approach.yaml: unknown hypothesis {g['hypothesis']}")
+            nodes += list(g.get("nodes") or [])
+        for n in nodes:
+            aid = n.get("action")
+            a = kb.actions.get(aid)
+            if a is None:
+                errors.append(f"approach.yaml: unknown action {aid}")
+                continue
+            if "phase" in a.model_fields_set and a.phase != ph:
+                errors.append(f"action {aid}: phase {a.phase!r} in actions.yaml but {ph!r} in approach.yaml")
+            a.phase = ph
+            if n.get("source"):
+                _check_ref(kb, n["source"], f"approach node {aid}", errors, warnings, need_claim=True)
+        for pid in step.get("plan_steps") or []:
+            if pid not in kb.plan_steps:
+                errors.append(f"approach.yaml: unknown plan step {pid}")
+    if appr:
+        placed = {n.get("action") for st in appr.get("approach") or []
+                  for n in list(st.get("nodes") or []) + [x for g in st.get("groups") or [] for x in g.get("nodes") or []]}
+        for aid, a in kb.actions.items():
+            if a.type != "lab" and aid not in placed:
+                errors.append(f"action {aid} is not placed in approach.yaml")
 
     # draft machine conditions
     draft = raw.get("_draft_machine_conditions", {}) or {}
@@ -532,6 +630,16 @@ def _validate(kb: KB, errors: list[str], warnings: list[str]):
             _check_ref(kb, p.source, f"hypothesis {h.id}.prove", errors, warnings, need_claim=True)
         for s in h.sources:
             _check_ref(kb, s, f"hypothesis {h.id}.sources", errors, warnings, need_claim=False)
+        for p in h.how_to_rule_out:
+            _check_ref(kb, p.source, f"hypothesis {h.id}.how_to_rule_out", errors, warnings, need_claim=True)
+        if h.differential_source:
+            _check_ref(kb, h.differential_source, f"hypothesis {h.id}.differential_source", errors, warnings,
+                       need_claim=True)
+        for p in h.how_to_rule_out:
+            _check_ref(kb, p.source, f"hypothesis {h.id}.how_to_rule_out", errors, warnings, need_claim=True)
+        if h.differential_source:
+            _check_ref(kb, h.differential_source, f"hypothesis {h.id}.differential_source", errors, warnings,
+                       need_claim=True)
         if h.gate and not h.prove:
             warnings.append(f"hypothesis {h.id}: no `prove` entry — no claim-level gate citation (PLACEHOLDER); "
                             f"DDx line will be dropped by the audit gate")
@@ -547,6 +655,19 @@ def _validate(kb: KB, errors: list[str], warnings: list[str]):
                     errors.append(f"action {a.id}: separates unknown hypothesis {hid}")
         if a.source:
             _check_ref(kb, a.source, f"action {a.id}", errors, warnings, need_claim=False)
+        if a.always_ask:
+            ref = a.always_ask_source
+            if not ref or "/" not in ref:
+                errors.append(f"action {a.id}: always_ask requires `always_ask_source` = a source/claim that says "
+                              f"the item must be asked")
+            else:
+                _check_ref(kb, ref, f"action {a.id}.always_ask_source", errors, warnings, need_claim=True)
+                _, claim = kb.citation(ref)
+                if claim is not None and not (claim.quote or "").strip():
+                    errors.append(f"action {a.id}: always_ask_source {ref} has no fetched verbatim `quote`")
+    n_always = [a.id for a in kb.actions.values() if a.always_ask]
+    if len(n_always) > MAX_ALWAYS_ASK:
+        errors.append(f"too many always_ask actions ({len(n_always)} > {MAX_ALWAYS_ASK}): {n_always}")
 
     for r in kb.rules:
         check_cond(f"rule {r.id}.when", r.when)

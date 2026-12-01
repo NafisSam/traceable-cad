@@ -20,6 +20,16 @@ def test_hard_stop_at_cap():
         m.check(1000, 1000)                   # would reach $0.012 > $0.01
 
 
+def test_token_budget_enforced_even_when_unpriced():
+    m = CostMeter("unpriced", PRICES, cap_usd=3.0, allow_unpriced=True, max_total_tokens=5000)
+    m.check(2000, 1000)
+    m.add(2000, 1000)                         # 3000 used
+    with pytest.raises(CostCapExceeded, match="token budget"):
+        m.check(1500, 1000)                   # would reach 5500 > 5000
+    with pytest.raises(CostCapExceeded, match="token budget"):
+        m.add(2500, 100)                      # actual usage beyond the budget is a hard stop too
+
+
 def test_first_run_writes_env(tmp_path):
     p = tmp_path / ".env"
     answers = iter(["openrouter", "some/model-id"])

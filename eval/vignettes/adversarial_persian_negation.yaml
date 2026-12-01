@@ -1,10 +1,21 @@
-# PLACEHOLDER — physician to fill. Category (README eval list): Persian negation.
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
 id: adversarial_persian_negation
-status: "PLACEHOLDER — physician to fill"
+status: ai_draft
+category: Persian negation
 lang: fa
-statement: "PLACEHOLDER — physician to fill"
-answers: {}            # {ACTION_ID: "scripted judge answer"}
-default_answer: "نمی‌دونم"
+statement: شب‌ها از خواب می‌پرم ولی اصلاً بیهوش نشدم، فقط حس می‌کردم دارم غش می‌کنم
+  و تپش قلب نداشتم.
+intake:
+  age: 35
+  sex: female
+answers:
+  A_H_DREAD: بله
+  A_H_SUBSTANCE_USE: نه
+default_answer: نمی‌دونم
+note: The extractor must read «اصلاً بیهوش نشدم» as F_ACTUAL_LOC=absent and «تپش قلب
+  نداشتم» as F_PALPITATIONS=absent.
 expected:
-  ddx: "PLACEHOLDER — physician to fill"
-  plan: "PLACEHOLDER — physician to fill"
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

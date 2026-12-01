@@ -63,6 +63,14 @@ def interpret(lab: Lab, raw: str) -> LabResult:
         v = value * float(factor)
     res.value_in_unit = v
     low, high = lab.ref_range.get("low"), lab.ref_range.get("high")
+    if low is None and high is None:
+        res.status = "indeterminate"
+        res.reason = "no reference range in the KB (PLACEHOLDER) — never interpreted as normal"
+        return res
+    if low is None and high is None:
+        res.status = "indeterminate"
+        res.reason = "no reference range in the KB (PLACEHOLDER) — never interpreted as normal"
+        return res
     band = lab.noise_band or 0.0
     for limit in (low, high):
         if limit is not None and abs(v - float(limit)) <= band * abs(float(limit)):

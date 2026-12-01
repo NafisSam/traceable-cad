@@ -16,6 +16,7 @@ class ExtractedFinding(BaseModel):
     subtype: Optional[str] = None
     certainty: Literal["explicit", "uncertain"] = "explicit"
     span: str = ""
+    gloss_en: Optional[str] = None      # optional English meaning of the verbatim span (display only)
 
 
 class ExtractionResult(BaseModel):
@@ -25,11 +26,16 @@ class ExtractionResult(BaseModel):
     errors: list[str] = Field(default_factory=list)
 
 
+DEMOGRAPHIC_IDS = ("D_AGE", "D_SEX")
+
+
 def allowed_ids(kb: KB, action: Optional[Action] = None) -> list[str]:
-    ids = [f.id for f in kb.extractable_findings()]
-    if action:
-        ids += [u for u in action.updates if u not in ids]
-    return ids
+    """Statement: every extractable finding. Answer to an action: only the findings that action updates
+    (+ demographics) — a smaller prompt, and an answer cannot silently set unrelated findings."""
+    if action is None:
+        return [f.id for f in kb.extractable_findings()]
+    ids = [u for u in action.updates if u in kb.findings]
+    return ids + [d for d in DEMOGRAPHIC_IDS if d in kb.findings and d not in ids]
 
 
 def json_schema(kb: KB, action: Optional[Action] = None) -> dict:
@@ -44,7 +50,7 @@ def json_schema(kb: KB, action: Optional[Action] = None) -> dict:
                 "items": {
                     "type": "object",
                     "additionalProperties": False,
-                    "required": ["id", "state", "value", "subtype", "certainty", "span"],
+                    "required": ["id", "state", "value", "subtype", "certainty", "span", "gloss_en"],
                     "properties": {
                         "id": {"type": "string", "enum": ids},
                         "state": {"type": "string", "enum": ["present", "absent", "unknown"]},
@@ -52,6 +58,7 @@ def json_schema(kb: KB, action: Optional[Action] = None) -> dict:
                         "subtype": {"type": ["string", "null"]},
                         "certainty": {"type": "string", "enum": ["explicit", "uncertain"]},
                         "span": {"type": "string"},
+                        "gloss_en": {"type": ["string", "null"]},
                     },
                 },
             },

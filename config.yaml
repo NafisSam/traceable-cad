@@ -3,8 +3,19 @@
 engine_version: "0.1.0"
 max_actions: 5
 
+# Default case for the web UI (README "Sample case"). Shown as a pinned "Case" banner; the UI never answers
+# questions itself — every answer is typed by the human playing the patient.
+default_case:
+  statement: "من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و سرم گیج میرفت و دلهره یه اتفاق بدی رو داشتم."
+  age: 30
+  sex: female
+  lang: fa
+
 # Hard stop on LLM spend, per run (USD).
 cost_cap_usd: 3.0
+# Hard token budget per run (input + output, all calls). Enforced even when the model price is null and
+# --allow-unpriced is used (then the $ cap cannot be enforced, but this budget still is).
+max_total_tokens: 200000
 
 # Selector heuristic U(a) = D(a) x A(a) x C(a) - B(a). Labelled a heuristic, not information gain.
 selector:
@@ -14,6 +25,9 @@ selector:
   burden: {low: 0.1, medium: 0.3, high: 0.6}
   # Burden for auto-generated lab actions (labs.yaml has no burden field). PLACEHOLDER — physician to confirm.
   lab_default_burden: medium
+  # D(a): weight of a `separates` pair that is not yet in the DDx but that some answer would bring in (screening).
+  # Pairs already in the DDx weigh 1. Engineering default — PLACEHOLDER, team to confirm.
+  reachable_pair_weight: 0.5
 
 llm:
   default_models:
@@ -21,8 +35,13 @@ llm:
     openrouter: null          # entered at first run (exact OpenRouter id for the Gemma model)
   max_output_tokens: 1500
   timeout_s: 60
-  # USD per million tokens. PLACEHOLDER — verify on the provider pricing page before the event
-  # (sources.yaml notes the Haiku price quoted by another LLM is unverified).
-  # A run refuses to call a model whose price is null unless --allow-unpriced is given.
+  # USD per million tokens. Set ONLY from the official pricing page (owner amendment):
+  #   claude-haiku-5-5: https://claude.com/pricing#api, read 2026-12-01 — "Haiku 5.5 ... Input Prompts <= 100K tokens
+  #   $0.10 / MTok ... Output Prompts <= 100K tokens $0.50 / MTok" (prompts > 100K: $0.50 / $2.50; ours are far below 100K).
+  # Other models stay null: a run refuses a null-priced model unless --allow-unpriced is given (then only the token
+  # budget `max_total_tokens` limits spend).
   prices_usd_per_mtok:
-    claude-haiku-5-5: {input: null, output: null}
+    claude-haiku-5-5: {input: 0.10, output: 0.50}
+  prices_source:
+    url: "https://claude.com/pricing#api"
+    read_on: "2026-12-01"

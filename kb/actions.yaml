@@ -1,9 +1,15 @@
 # Atomic action catalogue. One action = one question OR one exam item OR one lab test.
 # Lab actions are created ONLY from the organizer's list (labs.yaml). Being on the list != indicated.
+# phase: safety -> core -> discriminating -> lab. The phase comes from kb/approach.yaml (the published approach);
+#   the loader refuses an action whose phase here disagrees with approach.yaml.
 # separates: pairs of hypotheses this action can distinguish (1 = full, 0.5 = partial). Used by the selector.
+# always_ask: allowed only with `always_ask_source` = a fetched claim that says the item must be elicited (max 2 in KB).
+# v0.2: actions with review.status ai_draft were added by the AI build (BUILD_SPEC v3 Phase 2).
 actions:
+  # ---------------------------------------------------------------- safety
   - id: A_H_ACTUAL_LOC
     type: history
+    phase: safety
     text:
       fa: "آیا حتی برای چند لحظه واقعاً بیهوش شدید، یا فقط حس می‌کردید دارید بیهوش می‌شوید؟"
       en: "Did you actually lose consciousness, even briefly, or only feel that you were about to?"
@@ -16,8 +22,56 @@ actions:
     burden: low
     source: S_NICE_CG109/C1
 
+  # ---------------------------------------------------------------- core (characterisation of the episode)
+  - id: A_H_DREAD
+    type: history
+    phase: core
+    text:
+      fa: "در این حمله‌ها ترس یا دلهره شدید داشتید، یا حس اینکه اتفاق خیلی بدی دارد می‌افتد؟"
+      en: "During these episodes did you feel intense fear or dread, or a sense that something terrible was about to happen?"
+    eligible_when: "F_DREAD = unknown"
+    updates: [F_DREAD]
+    separates:
+      - {pair: [H_PANIC_ATTACK_NOCTURNAL, H_HYPOGLYCEMIA], strength: 0.5}
+    burden: low
+    source: S_MSD_PANIC/C1
+    review: {status: ai_draft}
+
+  - id: A_H_PEAK_MINUTES
+    type: history
+    phase: core
+    text:
+      fa: "آیا این حالت ناگهان شروع شد و ظرف چند دقیقه به اوج رسید؟"
+      en: "Did the episode start suddenly and reach its peak within a few minutes?"
+    eligible_when: "F_PEAK_WITHIN_MINUTES = unknown AND H_PANIC_ATTACK_NOCTURNAL gated"
+    updates: [F_PEAK_WITHIN_MINUTES]
+    separates:
+      - {pair: [H_PANIC_ATTACK_NOCTURNAL, H_HYPOGLYCEMIA], strength: 0.5}
+    burden: low
+    source: S_STATPEARLS_PANIC/C1
+    review: {status: ai_draft}
+
+  - id: A_H_SUBSTANCE_USE
+    type: history
+    phase: core
+    text:
+      fa: "آیا الکل، مواد، داروهای محرک یا داروی خودسرانه مصرف می‌کنید؟"
+      en: "Do you use alcohol, recreational drugs, stimulants or any self-medication?"
+    eligible_when: "F_SUBSTANCE_USE = unknown"
+    updates: [F_SUBSTANCE_USE]
+    separates:
+      - {pair: [H_SUBSTANCE_OR_WITHDRAWAL, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C2
+    always_ask: true
+    always_ask_source: S_NICE_CG113/C4
+    rationale: "NICE CG113 1.3.2: the diagnostic process should elicit any self-medication; DSM exclusion of substance effects (S_MSD_PANIC/C2)."
+    review: {status: ai_draft}
+
+  # ---------------------------------------------------------------- discriminating
   - id: A_H_RELIEF_EATING
     type: history
+    phase: discriminating
     text:
       fa: "بعد از حمله، با خوردن چیزی (مثلاً شیرینی یا آبمیوه) حالتان بهتر شد؟"
       en: "After an episode, did eating something (e.g. sweets or juice) make you feel better?"
@@ -30,6 +84,7 @@ actions:
 
   - id: A_H_HOURS_SINCE_MEAL
     type: history
+    phase: discriminating
     text:
       fa: "حمله‌ها چند ساعت بعد از آخرین وعده غذایی شروع می‌شوند؟"
       en: "How many hours after your last meal do the episodes start?"
@@ -38,15 +93,258 @@ actions:
     separates:
       - {pair: [H_HYPOGLYCEMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
     burden: low
-    source: S_ENDOTEXT_HYPO/C2
+    source: S_ENDOTEXT_HYPO/C3
     note: "Each action = one question. Organizer rule (team assumption until confirmed): multi-part questions count as multiple actions."
 
-  - id: A_E_PULSE_BP
-    type: exam
+  - id: A_H_GLUCOSE_LOWERING_DRUGS
+    type: history
+    phase: discriminating
     text:
-      fa: "نبض و فشار خون بیمار در حالت نشسته چقدر است؟"
-      en: "Seated pulse and blood pressure?"
-    eligible_when: "F_PRESYNCOPE = present OR F_PALPITATIONS = present"
-    updates: [V_HR, V_SBP, V_DBP]
+      fa: "آیا انسولین یا قرص پایین‌آورنده قند (مثل گلی‌بن‌کلامید) مصرف می‌کنید یا به آن دسترسی دارید؟"
+      en: "Do you take, or have access to, insulin or a sugar-lowering tablet (e.g. a sulfonylurea)?"
+    eligible_when: "H_HYPOGLYCEMIA gated AND F_GLUCOSE_LOWERING_DRUG_ACCESS = unknown"
+    updates: [F_GLUCOSE_LOWERING_DRUG_ACCESS]
+    separates:
+      - {pair: [H_HYPOGLYCEMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
     burden: low
-    source: S_PHYSICIAN   # replace with guideline locator if found
+    source: S_CRYER_2009/C4
+    review: {status: ai_draft}
+
+  - id: A_H_PALPITATIONS
+    type: history
+    phase: discriminating
+    text:
+      fa: "در حمله‌ها قلبتان تند یا محکم یا نامنظم می‌زد؟"
+      en: "During the episodes, did your heart race, pound or beat irregularly?"
+    eligible_when: "F_PALPITATIONS = unknown"
+    updates: [F_PALPITATIONS]
+    separates:
+      - {pair: [H_ARRHYTHMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_MSD_PANIC/C1
+    review: {status: ai_draft}
+
+  - id: A_H_CHEST_PAIN
+    type: history
+    phase: discriminating
+    text:
+      fa: "در حمله‌ها درد یا فشار در قفسه سینه داشتید؟"
+      en: "During the episodes, did you have chest pain or pressure?"
+    eligible_when: "H_ARRHYTHMIA gated AND F_CHEST_PAIN = unknown"
+    updates: [F_CHEST_PAIN]
+    separates:
+      - {pair: [H_ARRHYTHMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C8
+    review: {status: ai_draft}
+
+  - id: A_H_SNORING
+    type: history
+    phase: discriminating
+    text:
+      fa: "آیا خروپف می‌کنید (خودتان یا همراه‌تان متوجه شده)؟"
+      en: "Do you snore (as you or a bed partner have noticed)?"
+    eligible_when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_SNORING = unknown"
+    updates: [F_SNORING]
+    separates:
+      - {pair: [H_OSA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_KAPUR_2017/C3
+    review: {status: ai_draft}
+
+  - id: A_H_WITNESSED_APNEA
+    type: history
+    phase: discriminating
+    text:
+      fa: "کسی دیده که در خواب نفس‌تان قطع شود، یا با حس خفگی یا نفس‌نفس‌زدن بیدار می‌شوید؟"
+      en: "Has anyone seen you stop breathing in your sleep, or do you wake up gasping or choking?"
+    eligible_when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_WITNESSED_APNEA_GASPING = unknown"
+    updates: [F_WITNESSED_APNEA_GASPING]
+    separates:
+      - {pair: [H_OSA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_KAPUR_2017/C3
+    review: {status: ai_draft}
+
+  - id: A_H_DAYTIME_SLEEPINESS
+    type: history
+    phase: discriminating
+    text:
+      fa: "در طول روز خواب‌آلودگی زیاد دارید؟"
+      en: "Are you very sleepy during the day?"
+    eligible_when: "H_OSA gated AND F_DAYTIME_SLEEPINESS = unknown"
+    updates: [F_DAYTIME_SLEEPINESS]
+    separates:
+      - {pair: [H_OSA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_KAPUR_2017/C4
+    review: {status: ai_draft}
+
+  - id: A_H_EVENT_AMNESIA
+    type: history
+    phase: discriminating
+    text:
+      fa: "بعد از حمله، همه‌چیز آن را به یاد دارید، یا دیگران چیزهایی دیده‌اند که شما یادتان نیست؟"
+      en: "Afterwards, do you remember the whole episode, or have others seen things you do not remember?"
+    eligible_when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_EVENT_AMNESIA = unknown"
+    updates: [F_EVENT_AMNESIA]
+    separates:
+      - {pair: [H_PARASOMNIA, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_LOPEZ_2023/C2
+    review: {status: ai_draft}
+
+  - id: A_H_TONGUE_BITE
+    type: history
+    phase: discriminating
+    text:
+      fa: "بعد از حمله زبانتان گاز گرفته شده بود؟"
+      en: "After an episode, had you bitten your tongue?"
+    eligible_when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_TONGUE_BITE = unknown AND (F_EVENT_AMNESIA = present OR F_ACTUAL_LOC in [present, uncertain])"
+    updates: [F_TONGUE_BITE]
+    separates:
+      - {pair: [H_NOCTURNAL_SEIZURE, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_NICE_CG109/C2
+    review: {status: ai_draft}
+
+  - id: A_H_POST_EVENT_CONFUSION
+    type: history
+    phase: discriminating
+    text:
+      fa: "بعد از حمله مدتی گیج یا منگ بودید؟"
+      en: "After an episode, were you confused for a while?"
+    eligible_when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_POST_EVENT_CONFUSION = unknown AND (F_EVENT_AMNESIA = present OR F_ACTUAL_LOC in [present, uncertain])"
+    updates: [F_POST_EVENT_CONFUSION]
+    separates:
+      - {pair: [H_NOCTURNAL_SEIZURE, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_NICE_CG109/C3
+    review: {status: ai_draft}
+
+  - id: A_H_CAFFEINE
+    type: history
+    phase: discriminating
+    text:
+      fa: "قهوه، چای پررنگ، نوشابه انرژی‌زا یا داروی محرک زیاد مصرف می‌کنید یا اخیراً بیشترش کرده‌اید؟"
+      en: "Do you drink a lot of coffee, strong tea or energy drinks, or take stimulants, or have you recently increased them?"
+    eligible_when: "F_CAFFEINE_STIMULANT_USE = unknown AND (H_PANIC_ATTACK_NOCTURNAL gated OR F_PALPITATIONS = present)"
+    updates: [F_CAFFEINE_STIMULANT_USE]
+    separates:
+      - {pair: [H_SUBSTANCE_OR_WITHDRAWAL, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C3
+    review: {status: ai_draft}
+
+  - id: A_H_ALCOHOL_WITHDRAWAL
+    type: history
+    phase: discriminating
+    text:
+      fa: "آیا اخیراً مصرف الکل یا داروی آرام‌بخش/خواب‌آور را قطع یا کم کرده‌اید؟"
+      en: "Have you recently stopped or cut down alcohol or sedative/sleeping medicines?"
+    eligible_when: "F_ALCOHOL_SEDATIVE_WITHDRAWAL = unknown AND F_SUBSTANCE_USE = present"
+    updates: [F_ALCOHOL_SEDATIVE_WITHDRAWAL]
+    separates:
+      - {pair: [H_SUBSTANCE_OR_WITHDRAWAL, H_PANIC_ATTACK_NOCTURNAL], strength: 1}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C2
+    review: {status: ai_draft}
+
+  - id: A_H_HEAT_INTOLERANCE
+    type: history
+    phase: discriminating
+    text:
+      fa: "آیا گرما را بدتر از دیگران تحمل می‌کنید یا زیاد عرق می‌کنید، حتی بیرون از حمله‌ها؟"
+      en: "Do you tolerate heat worse than others, even outside the episodes?"
+    eligible_when: "F_HEAT_INTOLERANCE = unknown AND (H_PANIC_ATTACK_NOCTURNAL gated OR F_PALPITATIONS = present)"
+    updates: [F_HEAT_INTOLERANCE]
+    separates:
+      - {pair: [H_THYROTOXICOSIS, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C4
+    review: {status: ai_draft}
+
+  - id: A_H_WEIGHT_LOSS
+    type: history
+    phase: discriminating
+    text:
+      fa: "اخیراً بدون رژیم وزن کم کرده‌اید؟"
+      en: "Have you lost weight recently without trying?"
+    eligible_when: "F_WEIGHT_LOSS = unknown AND (H_PANIC_ATTACK_NOCTURNAL gated OR F_PALPITATIONS = present)"
+    updates: [F_WEIGHT_LOSS]
+    separates:
+      - {pair: [H_THYROTOXICOSIS, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C4
+    review: {status: ai_draft}
+
+  - id: A_H_EPISODIC_HEADACHE
+    type: history
+    phase: discriminating
+    text:
+      fa: "در حمله‌ها سردرد هم دارید؟"
+      en: "Do you also get a headache during the episodes?"
+    eligible_when: "F_PALPITATIONS = present AND F_EPISODIC_HEADACHE = unknown"
+    updates: [F_EPISODIC_HEADACHE]
+    separates:
+      - {pair: [H_PHEOCHROMOCYTOMA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C5
+    review: {status: ai_draft}
+
+  - id: A_H_KNOWN_HYPERTENSION
+    type: history
+    phase: discriminating
+    text:
+      fa: "فشار خون بالا دارید یا در حمله‌ها فشارتان بالا اندازه‌گیری شده؟"
+      en: "Do you have high blood pressure, or has it been measured high during an episode?"
+    eligible_when: "F_EPISODIC_HEADACHE = present AND F_KNOWN_HYPERTENSION = unknown"
+    updates: [F_KNOWN_HYPERTENSION]
+    separates:
+      - {pair: [H_PHEOCHROMOCYTOMA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_NRDP_ANXIETY_2017/C5
+    review: {status: ai_draft}
+
+  - id: A_H_ANTICIPATORY_WORRY
+    type: history
+    phase: discriminating
+    text:
+      fa: "از زمان اولین حمله، حداقل یک ماه است که مدام نگران حمله بعدی هستید یا به خاطرش کارهایتان را تغییر داده‌اید؟"
+      en: "Since an attack, have you spent at least a month worrying about further attacks, or changed what you do because of them?"
+    eligible_when: "H_PANIC_ATTACK_NOCTURNAL gated AND F_ANTICIPATORY_WORRY_1MONTH = unknown"
+    updates: [F_ANTICIPATORY_WORRY_1MONTH]
+    separates:
+      - {pair: [H_PANIC_DISORDER, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_MSD_PANIC/C5
+    review: {status: ai_draft}
+
+  # ---------------------------------------------------------------- exam (split from A_E_PULSE_BP; inert PLACEHOLDERs)
+  - id: A_E_HR
+    type: exam
+    phase: discriminating
+    status: "PLACEHOLDER — no fetched source gives a threshold for this presentation; never selected"
+    text: {fa: "ضربان قلب در حالت نشسته؟", en: "Seated heart rate?"}
+    eligible_when: "F_PRESYNCOPE = present OR F_PALPITATIONS = present"
+    updates: [V_HR]
+    burden: low
+    review: {status: ai_draft}
+  - id: A_E_SBP
+    type: exam
+    phase: discriminating
+    status: "PLACEHOLDER — no fetched threshold; never selected"
+    text: {fa: "فشار خون سیستولیک در حالت نشسته؟", en: "Seated systolic blood pressure?"}
+    eligible_when: "F_PRESYNCOPE = present OR F_PALPITATIONS = present"
+    updates: [V_SBP]
+    burden: low
+    review: {status: ai_draft}
+  - id: A_E_DBP
+    type: exam
+    phase: discriminating
+    status: "PLACEHOLDER — no fetched threshold; never selected"
+    text: {fa: "فشار خون دیاستولیک در حالت نشسته؟", en: "Seated diastolic blood pressure?"}
+    eligible_when: "F_PRESYNCOPE = present OR F_PALPITATIONS = present"
+    updates: [V_DBP]
+    burden: low
+    review: {status: ai_draft}

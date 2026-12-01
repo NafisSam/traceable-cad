@@ -1,25 +1,133 @@
-# Conditional plan library. A step is emitted ONLY if `indication` is true for this patient.
+# Conditional plan library. A step is emitted ONLY if `indication` is true for this patient (or a safety rule forces it).
 # order: 1 immediate safety -> 2 urgent exclusion -> 3 targeted history/exam -> 4 indicated tests -> 5 follow-up -> 6 education/safety-net
+# Branches are IF/THEN for the clinician (rendered, not evaluated). v0.2: fa + en text; ai_draft items await review.
 plan_steps:
+  - id: P_TLOC_INITIAL
+    order: 1
+    do:
+      en: "Treat as transient loss of consciousness until proven otherwise: event account from patient and witnesses (posture, prodrome, movements, tongue-biting, injury, recovery), and a 12-lead ECG."
+      fa: "تا اثبات خلاف، به‌عنوان از دست دادن گذرای هوشیاری برخورد شود: شرح واقعه از بیمار و شاهدان (وضعیت بدن، علائم پیش‌درآمد، حرکات، گازگرفتن زبان، آسیب، بهبود) و نوار قلب ۱۲ لید."
+    branches:
+      - if: {en: "ECG abnormality, heart failure, TLoC on exertion, family history of sudden cardiac death <40 y, new breathlessness or a heart murmur", fa: "اختلال نوار قلب، نارسایی قلب، بیهوشی حین فعالیت، سابقه خانوادگی مرگ ناگهانی قلبی زیر ۴۰ سال، تنگی نفس جدید یا سوفل قلبی"}
+        then: {en: "Refer urgently for cardiovascular assessment (seen within 24 hours).", fa: "ارجاع فوری برای ارزیابی قلبی‌عروقی (ویزیت ظرف ۲۴ ساعت)."}
+        source: S_NICE_CG109/C6
+      - if: {en: "Features strongly suggestive of epileptic seizure (bitten tongue, confusion after the event, no memory of witnessed behaviour...)", fa: "ویژگی‌های قویاً مطرح‌کننده تشنج (گازگرفتن زبان، گیجی بعد از حمله، فراموشی رفتار دیده‌شده...)"}
+        then: {en: "Refer for specialist epilepsy assessment within 2 weeks.", fa: "ارجاع به متخصص صرع ظرف ۲ هفته."}
+        source: S_NICE_CG109/C3
+    must_not: {en: "Do not routinely use EEG in the investigation of TLoC.", fa: "از EEG به‌طور روتین برای بررسی بیهوشی گذرا استفاده نشود."}
+    source: [S_NICE_CG109/C1, S_NICE_CG109/C2, S_NICE_CG109/C4]
+    review: {status: ai_draft, note: "replaces the v0.1 PLACEHOLDER stub"}
+    # TLOC pathway (R_SAFETY_LOC_UNCERTAIN_01) = this step; it is forced, not indicated.
+
+  - id: P_MIN_INVESTIGATIONS
+    order: 2
+    indication: "H_PANIC_ATTACK_NOCTURNAL in output OR H_PANIC_DISORDER in output"
+    do:
+      en: "Undergo the minimum investigations necessary to exclude acute physical problems (general medical evaluation for substances and medical conditions)."
+      fa: "حداقل بررسی‌های لازم برای رد مشکلات حاد جسمی انجام شود (ارزیابی طبی عمومی از نظر مواد و بیماری‌های طبی)."
+    source: [S_NICE_CG113/C1, S_MSD_PANIC/C2]
+    review: {status: ai_draft}
+
+  - id: P_ECG
+    order: 4
+    indication: "H_ARRHYTHMIA in output"
+    do:
+      en: "12-lead ECG as part of the initial evaluation; ambulatory ECG monitoring if episodes recur."
+      fa: "نوار قلب ۱۲ لید در ارزیابی اولیه؛ در صورت تکرار حمله‌ها، پایش سرپایی نوار قلب."
+    branches:
+      - if: {en: "acute cardiac-like chest pain", fa: "درد قفسه سینه حاد شبیه درد قلبی"}
+        then: {en: "Plasma troponin; Holter monitoring and cardiology consultation as needed.", fa: "تروپونین پلاسما؛ هولتر و مشاوره قلب در صورت نیاز."}
+        source: S_NRDP_ANXIETY_2017/C6
+    source: [S_NRDP_ANXIETY_2017/C8]
+    review: {status: ai_draft}
+
+  - id: P_TSH_ROUTINE
+    order: 4
+    indication: "H_PANIC_ATTACK_NOCTURNAL in output OR H_PANIC_DISORDER in output OR H_THYROTOXICOSIS in output"
+    do:
+      en: "Plasma TSH (routine testing is indicated because thyroid disorders are relatively common)."
+      fa: "TSH پلاسما (آزمایش روتین اندیکاسیون دارد چون اختلالات تیروئید نسبتاً شایع‌اند)."
+    source: S_NRDP_ANXIETY_2017/C4
+    review: {status: ai_draft}
+
   - id: P_HYPO_CAPTURE
     order: 4
     indication: "H_HYPOGLYCEMIA in output"
-    do: "Document glucose during a spontaneous episode (plasma glucose; confirm Whipple's triad)."
+    do:
+      en: "Document glucose during a spontaneous episode (plasma glucose; confirm Whipple's triad)."
+      fa: "قند خون در یک حمله خودبه‌خودی ثبت شود (قند پلاسما؛ تأیید تریاد ویپل)."
     branches:
-      - if: "glucose <55 mg/dL with symptoms and relief after glucose"
-        then: "During hypoglycemia: insulin, C-peptide, proinsulin, beta-hydroxybutyrate, oral hypoglycemic screen; insulin antibodies."
+      - if: {en: "glucose low with symptoms and relief after glucose (Whipple's triad documented)", fa: "قند پایین همراه علائم و بهبود با قند (تریاد ویپل ثبت شده)"}
+        then: {en: "During hypoglycemia: insulin, C-peptide, proinsulin, beta-hydroxybutyrate, oral hypoglycemic screen; insulin antibodies.", fa: "در زمان هیپوگلیسمی: انسولین، C-پپتید، پروانسولین، بتا-هیدروکسی‌بوتیرات، غربالگری داروهای خوراکی کاهنده قند؛ آنتی‌بادی ضد انسولین."}
         source: S_CRYER_2009/C3
-      - if: "episode cannot be captured"
-        then: "Supervised 72-h fast (fasting pattern)."
+      - if: {en: "episode cannot be captured (fasting pattern)", fa: "حمله قابل ثبت نیست (الگوی ناشتا)"}
+        then: {en: "Supervised 72-h fast.", fa: "ناشتایی ۷۲ ساعته تحت نظر."}
         source: S_ENDOTEXT_HYPO/C2
-      - if: "glucose normal during a documented typical episode"
-        then: "Hypoglycemia not supported; do not pursue further hypoglycemia work-up."
+      - if: {en: "episodes within 5 hours of a meal (prandial pattern)", fa: "حمله‌ها ظرف ۵ ساعت بعد از غذا (الگوی بعد از غذا)"}
+        then: {en: "Mixed-meal test.", fa: "تست وعده غذایی مخلوط."}
+        source: S_ENDOTEXT_HYPO/C5
+      - if: {en: "glucose normal during a documented typical episode", fa: "قند طبیعی در یک حمله معمولِ ثبت‌شده"}
+        then: {en: "Hypoglycemia not supported; do not pursue further hypoglycemia work-up.", fa: "هیپوگلیسمی تأیید نمی‌شود؛ بررسی بیشتر هیپوگلیسمی ادامه نیابد."}
         source: S_CRYER_2009/C1
-    must_not: "No pancreatic imaging before biochemical confirmation."
+      - if: {en: "takes insulin or an insulin secretagogue", fa: "مصرف انسولین یا داروی محرک ترشح انسولین"}
+        then: {en: "Treat as the most common cause of hypoglycemia; review the glucose-lowering treatment.", fa: "به‌عنوان شایع‌ترین علت هیپوگلیسمی در نظر گرفته شود؛ درمان کاهنده قند بازبینی شود."}
+        source: S_CRYER_2009/C4
+    must_not: {en: "No pancreatic imaging before biochemical confirmation.", fa: "پیش از تأیید بیوشیمیایی، تصویربرداری پانکراس انجام نشود."}
     source: S_CRYER_2009/C1
+    review: {status: ai_draft, note: "v0.2 added fa text and the prandial / drug branches"}
+
+  - id: P_OSA_TESTING
+    order: 4
+    indication: "H_OSA in output"
+    do:
+      en: "Comprehensive sleep evaluation, then polysomnography or a technically adequate home sleep apnea test."
+      fa: "ارزیابی کامل خواب و سپس پلی‌سومنوگرافی یا تست خانگی آپنه خواب با دستگاه مناسب."
+    branches:
+      - if: {en: "home test negative, inconclusive or inadequate", fa: "تست خانگی منفی، نامشخص یا ناکافی"}
+        then: {en: "Polysomnography.", fa: "پلی‌سومنوگرافی."}
+        source: S_KAPUR_2017/C2
+    must_not: {en: "Do not diagnose OSA with questionnaires or prediction tools alone.", fa: "آپنه خواب فقط با پرسشنامه یا ابزار پیش‌بینی تشخیص داده نشود."}
+    source: [S_KAPUR_2017/C2, S_KAPUR_2017/C1]
+    review: {status: ai_draft}
+
+  - id: P_NOCTURNAL_EVENT_STUDY
+    order: 4
+    indication: "H_PARASOMNIA in output OR H_NOCTURNAL_SEIZURE in output"
+    do:
+      en: "Detailed sleep history and, when indicated, video-polysomnography / EEG (home video of typical episodes helps)."
+      fa: "شرح‌حال دقیق خواب و در صورت اندیکاسیون، ویدئو-پلی‌سومنوگرافی / EEG (فیلم خانگی از حمله‌های معمول کمک‌کننده است)."
+    source: [S_ROYANT_2026/C2, S_CRASKE_2005/C4]
+    review: {status: ai_draft}
+
+  - id: P_SUBSTANCE_REVIEW
+    order: 3
+    indication: "H_SUBSTANCE_OR_WITHDRAWAL in output"
+    do:
+      en: "Clinical interview on substance, caffeine/stimulant use and withdrawal timing; urine or plasma drug screen if the history is unreliable."
+      fa: "مصاحبه بالینی درباره مصرف مواد، کافئین/محرک‌ها و زمان ترک؛ آزمایش ادرار یا پلاسما برای مواد اگر شرح‌حال قابل اتکا نیست."
+    source: [S_NRDP_ANXIETY_2017/C2, S_NRDP_ANXIETY_2017/C3]
+    review: {status: ai_draft}
+
+  - id: P_PHEO_SECOND_TIER
+    order: 5
+    indication: "H_PHEOCHROMOCYTOMA in output"
+    do:
+      en: "Second-tier evaluation: plasma free or urinary fractionated metanephrines."
+      fa: "ارزیابی سطح دوم: متانفرین‌های آزاد پلاسما یا متانفرین‌های جزءبه‌جزء ادرار."
+    must_not: {en: "Not a routine test for panic-like episodes (rare condition).", fa: "آزمایش روتین برای حمله‌های شبه‌پانیک نیست (بیماری نادر)."}
+    source: [S_LENDERS_2014/C1, S_NRDP_ANXIETY_2017/C5]
+    review: {status: ai_draft}
 
   - id: P_PANIC_CARE
     order: 5
-    indication: "H_PANIC_ATTACK_NOCTURNAL in output AND acute physical causes addressed"
-    do: "Minimum investigations to exclude acute physical problems; then stepped care (CBT or licensed SSRI) if panic disorder is established. No benzodiazepines for panic disorder."
-    source: [S_NICE_CG113/C1, S_NICE_CG113/C2, S_NICE_CG113/C3]
+    indication: "H_PANIC_ATTACK_NOCTURNAL in output OR H_PANIC_DISORDER in output"
+    do:
+      en: "After acute physical causes are addressed: if panic disorder is established, stepped care (CBT, or an SSRI licensed for panic disorder unless otherwise indicated). CBT has evidence for nocturnal panic."
+      fa: "پس از رسیدگی به علل حاد جسمی: اگر اختلال پانیک تأیید شد، مراقبت پلکانی (درمان شناختی-رفتاری، یا یک SSRI دارای مجوز برای اختلال پانیک مگر اینکه منع داشته باشد). درمان شناختی-رفتاری برای پانیک شبانه شواهد دارد."
+    branches:
+      - if: {en: "panic disorder not established (attack only, <1 month)", fa: "اختلال پانیک تأیید نشده (فقط حمله، کمتر از یک ماه)"}
+        then: {en: "Education and follow-up; reassess for panic disorder.", fa: "آموزش و پیگیری؛ ارزیابی مجدد از نظر اختلال پانیک."}
+        source: S_DSM5TR/C2
+    must_not: {en: "Benzodiazepines should not be prescribed for panic disorder.", fa: "بنزودیازپین برای اختلال پانیک تجویز نشود."}
+    source: [S_NICE_CG113/C2, S_NICE_CG113/C3, S_CRASKE_2005/C3]
+    review: {status: ai_draft, note: "v0.2: indication no longer contains free text ('acute physical causes addressed' is now ordering, step 5 after steps 1-4)"}
