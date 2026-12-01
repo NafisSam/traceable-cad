@@ -1,0 +1,56 @@
+# Closed vocabulary. The LLM may ONLY emit ids from this file.
+# state: present | absent | unknown   (unknown is the default; never inferred as absent)
+# certainty: explicit | uncertain
+# value_type: boolean | categorical | numeric
+findings:
+  - id: F_PRESYNCOPE            # "feels about to lose consciousness"
+    value_type: boolean
+    synonyms:
+      fa: ["انگار دارم بیهوش میشم", "حس غش", "هوشیاری از دست میدادم"]
+      finglish: ["halat e ghash", "hoshiyari az dast"]
+      en: ["felt I was going to pass out", "lightheaded", "near-faint"]
+    note: "Does NOT imply F_ACTUAL_LOC. S_NICE_CG109/C1: uncertain LOC is treated as TLoC until clarified."
+
+  - id: F_ACTUAL_LOC
+    value_type: boolean
+    synonyms:
+      fa: ["بیهوش شدم", "غش کردم"]
+      en: ["passed out", "blacked out"]
+
+  - id: F_EPISODE_TIMING
+    value_type: categorical
+    values: [wakes_from_sleep, daytime_only, both, unknown]
+    synonyms:
+      fa: ["از خواب پریدم", "نصف شب"]
+
+  - id: F_HOURS_SINCE_MEAL
+    value_type: numeric
+    unit: h
+
+  - id: F_RELIEF_AFTER_EATING
+    value_type: boolean
+
+  - id: F_DREAD
+    value_type: boolean
+    synonyms:
+      fa: ["دلهره", "حس اتفاق بد"]
+
+  - id: F_DIZZINESS
+    value_type: boolean
+    subtype: [lightheaded, vertigo, imbalance, unspecified]   # never collapse subtypes
+    synonyms:
+      fa: ["سرم گیج میرفت", "سرگیجه"]
+
+  - id: F_DURATION_DAYS
+    value_type: numeric
+    unit: day
+
+  - id: F_EPISODE_COUNT
+    value_type: numeric
+
+  - id: F_PALPITATIONS
+    value_type: boolean
+
+  # ... physician adds: F_SNORING_WITNESSED_APNEA, F_STIMULANT_OR_DRUG_USE, F_ALCOHOL_WITHDRAWAL,
+  #     F_GLUCOSE_LOWERING_DRUG_ACCESS, F_WEIGHT_LOSS_HEAT_INTOLERANCE, F_TONGUE_BITE_INCONTINENCE,
+  #     F_ANTICIPATORY_WORRY_1MONTH, F_HEAVY_MENSES, F_PREGNANCY_POSSIBLE, vitals, lab-derived findings

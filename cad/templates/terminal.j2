@@ -1,0 +1,54 @@
+{% macro tline(line) -%}
+{% for ch in line.chains %}{% for e in ch.all_evidence() %}«{{ e.span }}» → {{ e.finding_id }}={{ e.state }}{% if e.value is not none %}({{ e.value }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %} → {{ ch.link }} → {% for c in ch.citations %}{{ c.ref }}{% if c.applicable %} ✓{% else %} ✗{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}{% if not loop.last %} | {% endif %}{% endfor %}
+{%- endmacro %}
+==================== {{ L.title }} ====================
+{{ L.stop }}: {{ manifest.stop_reason }}
+{{ L.actions }}: {{ manifest.actions_used }}/{{ manifest.max_actions }} {{ manifest.actions }}
+{% if pathways %}
+
+-- {{ L.pathways }} --
+{% for p in pathways %}
+ ! {{ p.id }}
+     {{ L.trace }}: {{ tline(p) }}
+{% endfor %}
+{% endif %}
+
+-- {{ L.ddx }} --
+{% for d in ddx %}{% set h = d.line.data %}
+ [{{ "%+d"|format(h.priority) }}] {{ h.display|tr(lang) }} ({{ d.line.id }}; {{ L.urgency }}: {{ h.urgency }}; {{ L.tier }}: {{ h.base_tier }})
+     {{ L.trace }}: {{ tline(d.line) }}
+{% for e in d['for'] %}
+     + {{ e.data.rule }} {{ "%+d"|format(e.data.delta) }}: {{ tline(e) }}
+{% endfor %}
+{% for e in d['against'] %}
+     - {{ e.data.rule }} {{ "%+d"|format(e.data.delta) }}: {{ tline(e) }}
+{% endfor %}
+{% else %}
+ ({{ L.none }})
+{% endfor %}
+
+-- {{ L.plan }} --
+{% for p in plan %}
+ {{ p.data.order }}. [{{ p.id }}] {{ p.data.do|tr(lang) }}
+{% for b in p.data.branches %}
+      {{ L['if'] }} {{ b['if']|tr(lang) }} → {{ b.then|tr(lang) }}
+{% endfor %}
+{% if p.data.must_not %}      {{ L.must_not }}: {{ p.data.must_not|tr(lang) }}
+{% endif %}
+     {{ L.trace }}: {{ tline(p) }}
+{% else %}
+ ({{ L.none }})
+{% endfor %}
+
+-- {{ L.safety_net }} --
+{% for s in safety_net %}
+ * [{{ s.data.urgency }}] {{ s.data.instruction|tr(lang) }}
+     {{ L.trace }}: {{ tline(s) }}
+{% else %}
+ ({{ L.none }})
+{% endfor %}
+
+-- {{ L.dropped }}: {{ dropped|length }} --
+{% for l in dropped %}
+ x {{ l.kind }} {{ l.id }}: {{ l.drop_reasons|join('; ') }}
+{% endfor %}

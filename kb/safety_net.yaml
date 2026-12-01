@@ -1,0 +1,20 @@
+# Patient-facing instructions. Each: trigger symptom -> what to do -> how urgently -> source.
+# Wording and emergency contact must be localized and physician-approved.
+safety_net:
+  - id: SN_LOC
+    trigger: "actual fainting / collapse, or not fully waking up"
+    instruction:
+      fa: "اگر واقعاً بیهوش شدید یا کامل به هوش نیامدید، فوراً به اورژانس مراجعه کنید."
+      en: "If you actually faint, or do not fully recover, go to the emergency department immediately."
+    urgency: emergency
+    source: S_NICE_CG109
+    review: {status: draft}
+
+  - id: SN_HYPO_CHECK
+    trigger: "another episode while H_HYPOGLYCEMIA is in the differential"
+    instruction:
+      fa: "در حمله بعدی، اگر امکانش هست قبل از خوردن چیزی قند خونتان اندازه‌گیری شود، بعد چیزی شیرین بخورید و نتیجه را ثبت کنید."
+      en: "At the next episode, if possible have your glucose measured BEFORE eating, then take something sugary and record the result."
+    urgency: routine
+    source: S_CRYER_2009/C1
+    review: {status: draft, note: "Physician: confirm a capillary reading is acceptable as a screening step and how to phrase it."}

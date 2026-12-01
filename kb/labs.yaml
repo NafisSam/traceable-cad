@@ -1,0 +1,14 @@
+# Filled ONLY from the organizer's lab list (pending). Deterministic interpretation, no LLM.
+# Rules: keep raw value; never infer a missing unit; borderline (within `noise_band` of a limit) = indeterminate.
+labs:
+  - id: L_TEMPLATE
+    name: "<from organizer list>"
+    unit: "<required>"
+    alt_units: {}          # e.g. {mmol/L: 18.0} conversion factor to `unit`
+    ref_range: {low: null, high: null, source: "organizer-provided or lab reference"}
+    noise_band: 0.05       # 5% of the limit -> indeterminate. Physician to set per test.
+    yields_findings:
+      - {if: "< low", finding: "<F_...>"}
+      - {if: "> high", finding: "<F_...>"}
+    indicated_when: "<hypothesis gate>"   # not indicated -> selector cannot choose it
+    source: "<source_id/claim_id>"

@@ -1,0 +1,10 @@
+# PLACEHOLDER — physician to fill. Category (README eval list): unknown != absent.
+id: adversarial_unknown_not_absent
+status: "PLACEHOLDER — physician to fill"
+lang: en
+statement: "PLACEHOLDER — physician to fill"
+answers: {}
+default_answer: "I don't know"
+expected:
+  ddx: "PLACEHOLDER — physician to fill"
+  plan: "PLACEHOLDER — physician to fill"

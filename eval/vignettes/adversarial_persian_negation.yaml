@@ -1,0 +1,10 @@
+# PLACEHOLDER — physician to fill. Category (README eval list): Persian negation.
+id: adversarial_persian_negation
+status: "PLACEHOLDER — physician to fill"
+lang: fa
+statement: "PLACEHOLDER — physician to fill"
+answers: {}            # {ACTION_ID: "scripted judge answer"}
+default_answer: "نمی‌دونم"
+expected:
+  ddx: "PLACEHOLDER — physician to fill"
+  plan: "PLACEHOLDER — physician to fill"

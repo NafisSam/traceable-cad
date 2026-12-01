@@ -1,0 +1,25 @@
+# Conditional plan library. A step is emitted ONLY if `indication` is true for this patient.
+# order: 1 immediate safety -> 2 urgent exclusion -> 3 targeted history/exam -> 4 indicated tests -> 5 follow-up -> 6 education/safety-net
+plan_steps:
+  - id: P_HYPO_CAPTURE
+    order: 4
+    indication: "H_HYPOGLYCEMIA in output"
+    do: "Document glucose during a spontaneous episode (plasma glucose; confirm Whipple's triad)."
+    branches:
+      - if: "glucose <55 mg/dL with symptoms and relief after glucose"
+        then: "During hypoglycemia: insulin, C-peptide, proinsulin, beta-hydroxybutyrate, oral hypoglycemic screen; insulin antibodies."
+        source: S_CRYER_2009/C3
+      - if: "episode cannot be captured"
+        then: "Supervised 72-h fast (fasting pattern)."
+        source: S_ENDOTEXT_HYPO/C2
+      - if: "glucose normal during a documented typical episode"
+        then: "Hypoglycemia not supported; do not pursue further hypoglycemia work-up."
+        source: S_CRYER_2009/C1
+    must_not: "No pancreatic imaging before biochemical confirmation."
+    source: S_CRYER_2009/C1
+
+  - id: P_PANIC_CARE
+    order: 5
+    indication: "H_PANIC_ATTACK_NOCTURNAL in output AND acute physical causes addressed"
+    do: "Minimum investigations to exclude acute physical problems; then stepped care (CBT or licensed SSRI) if panic disorder is established. No benzodiazepines for panic disorder."
+    source: [S_NICE_CG113/C1, S_NICE_CG113/C2, S_NICE_CG113/C3]

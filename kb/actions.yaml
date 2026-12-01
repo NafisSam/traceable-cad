@@ -1,0 +1,52 @@
+# Atomic action catalogue. One action = one question OR one exam item OR one lab test.
+# Lab actions are created ONLY from the organizer's list (labs.yaml). Being on the list != indicated.
+# separates: pairs of hypotheses this action can distinguish (1 = full, 0.5 = partial). Used by the selector.
+actions:
+  - id: A_H_ACTUAL_LOC
+    type: history
+    text:
+      fa: "آیا حتی برای چند لحظه واقعاً بیهوش شدید، یا فقط حس می‌کردید دارید بیهوش می‌شوید؟"
+      en: "Did you actually lose consciousness, even briefly, or only feel that you were about to?"
+    eligible_when: "F_PRESYNCOPE = present AND F_ACTUAL_LOC = unknown"
+    rationale: "Statement is ambiguous ('felt I was losing consciousness'); CG109 says treat uncertain LOC as TLoC. One question avoids an unnecessary TLoC work-up."
+    updates: [F_ACTUAL_LOC]
+    separates:
+      - {pair: [H_ARRHYTHMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    changes_management: "Yes: LOC present -> syncope/TLoC pathway (S_NICE_CG109)."
+    burden: low
+    source: S_NICE_CG109/C1
+
+  - id: A_H_RELIEF_EATING
+    type: history
+    text:
+      fa: "بعد از حمله، با خوردن چیزی (مثلاً شیرینی یا آبمیوه) حالتان بهتر شد؟"
+      en: "After an episode, did eating something (e.g. sweets or juice) make you feel better?"
+    eligible_when: "H_HYPOGLYCEMIA gated AND F_RELIEF_AFTER_EATING = unknown"
+    updates: [F_RELIEF_AFTER_EATING]
+    separates:
+      - {pair: [H_HYPOGLYCEMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_CRYER_2009/C1
+
+  - id: A_H_HOURS_SINCE_MEAL
+    type: history
+    text:
+      fa: "حمله‌ها چند ساعت بعد از آخرین وعده غذایی شروع می‌شوند؟"
+      en: "How many hours after your last meal do the episodes start?"
+    eligible_when: "H_HYPOGLYCEMIA gated AND F_HOURS_SINCE_MEAL = unknown"
+    updates: [F_HOURS_SINCE_MEAL]
+    separates:
+      - {pair: [H_HYPOGLYCEMIA, H_PANIC_ATTACK_NOCTURNAL], strength: 0.5}
+    burden: low
+    source: S_ENDOTEXT_HYPO/C2
+    note: "Each action = one question. Organizer rule (team assumption until confirmed): multi-part questions count as multiple actions."
+
+  - id: A_E_PULSE_BP
+    type: exam
+    text:
+      fa: "نبض و فشار خون بیمار در حالت نشسته چقدر است؟"
+      en: "Seated pulse and blood pressure?"
+    eligible_when: "F_PRESYNCOPE = present OR F_PALPITATIONS = present"
+    updates: [V_HR, V_SBP, V_DBP]
+    burden: low
+    source: S_PHYSICIAN   # replace with guideline locator if found

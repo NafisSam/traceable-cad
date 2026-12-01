@@ -1,0 +1,10 @@
+# PLACEHOLDER — physician to fill. Category (README eval list): LOC uncertain.
+id: adversarial_loc_uncertain
+status: "PLACEHOLDER — physician to fill"
+lang: fa
+statement: "PLACEHOLDER — physician to fill"
+answers: {}
+default_answer: "نمی‌دونم"
+expected:
+  ddx: "PLACEHOLDER — physician to fill"
+  plan: "PLACEHOLDER — physician to fill"

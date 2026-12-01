@@ -1,0 +1,102 @@
+# DRAFT — machine-readable translations of free-text KB fields, written by the software build.
+# NOT physician-approved. Each entry is a literal translation of the quoted `from_text`; it adds no
+# clinical judgement. Where a literal translation is impossible, `expr: null` = PLACEHOLDER, and the
+# engine treats the item as "not machine-checkable" (source not applicable / item not shown).
+# Physician: approve (set review.status: approved) or edit each entry.
+#
+# Built-in engine findings available to expressions: D_AGE (years), D_SEX (female|male).
+
+applies_when:            # sources.yaml `applies_when` -> engine applicability check
+  S_DSM5TR:
+    from_text: "any adult with panic-like episodes"
+    expr: "D_AGE > 17"
+    note: "'panic-like episodes' is the system's scope and is not encoded; only 'adult' is."
+    review: {status: draft}
+  S_NICE_CG113:
+    from_text: "adults >=18 with GAD or panic disorder (with or without agoraphobia or panic attacks)"
+    expr: "D_AGE > 17 AND H_PANIC_DISORDER in output"
+    note: "Literal: requires panic disorder in the output. H_PANIC_DISORDER is a PLACEHOLDER stub, so CG113 claims currently never apply. Physician to decide."
+    review: {status: draft}
+  S_NICE_CG109:
+    from_text: "age >16 AND (actual_loss_of_consciousness = present OR uncertain)"
+    expr: "D_AGE > 16 AND F_ACTUAL_LOC in [present, uncertain]"
+    review: {status: draft}
+  S_ACC_SYNCOPE_2017:
+    from_text: "syncope (actual loss of consciousness)"
+    expr: "F_ACTUAL_LOC = present"
+    review: {status: draft}
+  S_AAFP_PALP_2024:
+    from_text: "palpitations = present"
+    expr: "F_PALPITATIONS = present"
+    review: {status: draft}
+  S_AAFP_FPE_2026_PALP:
+    from_text: "palpitations = present"
+    expr: "F_PALPITATIONS = present"
+    review: {status: draft}
+  S_CRYER_2009:
+    from_text: "suspected hypoglycemia in adults"
+    expr: "D_AGE > 17 AND H_HYPOGLYCEMIA gated"
+    note: "'suspected' encoded as 'the hypoglycemia gate fired'."
+    review: {status: draft}
+  S_ENDOTEXT_HYPO:
+    from_text: "suspected hypoglycemia"
+    expr: "H_HYPOGLYCEMIA gated"
+    review: {status: draft}
+  S_DIZON_1999:
+    from_text: "suspected hypoglycemia"
+    expr: "H_HYPOGLYCEMIA gated"
+    review: {status: draft}
+  S_CRASKE_2005:
+    from_text: "episodes waking the patient from sleep"
+    expr: "F_EPISODE_TIMING in [wakes_from_sleep, both]"
+    review: {status: draft}
+  S_KAPUR_2017:
+    from_text: "clinical concern for OSA after sleep evaluation"
+    expr: null
+    note: "PLACEHOLDER — physician to fill (no OSA hypothesis/finding in KB yet)."
+  S_NRDP_ANXIETY_2017:
+    from_text: "panic-like presentation, medical differential"
+    expr: null
+    note: "PLACEHOLDER — physician to fill."
+  S_AHA_PE_2026:
+    from_text: "clinical suspicion of acute PE (dyspnea/chest pain/risk factors) — gated by a trigger rule"
+    expr: null
+    note: "PLACEHOLDER — physician to fill (no H_PE in KB yet)."
+  S_PHYSICIAN:
+    from_text: "only where no guideline/textbook addresses the step; must be labelled as opinion in output"
+    expr: null
+    note: "PLACEHOLDER — not machine-checkable."
+
+do_not_use_when:         # sources.yaml `do_not_use_when` -> source NOT applicable when true
+  S_NICE_CG109:
+    from_text: "actual_loss_of_consciousness = absent (pure presyncope)"
+    expr: "F_ACTUAL_LOC = absent"
+    review: {status: draft}
+  S_ACC_SYNCOPE_2017:
+    from_text: "pure presyncope without LOC"
+    expr: "F_ACTUAL_LOC = absent"
+    review: {status: draft}
+  S_AAFP_PALP_2024:
+    from_text: "palpitations = absent or unknown"
+    expr: "F_PALPITATIONS in [absent, unknown]"
+    review: {status: draft}
+  S_AHA_PE_2026:
+    from_text: "no PE trigger finding"
+    expr: null
+    note: "PLACEHOLDER — physician to fill."
+
+safety_net_show_when:    # safety_net.yaml has only a free-text `trigger` (the future event); when to SHOW the advice:
+  SN_HYPO_CHECK:
+    from_text: "another episode while H_HYPOGLYCEMIA is in the differential"
+    expr: "H_HYPOGLYCEMIA in output"
+    review: {status: draft}
+  SN_LOC:
+    from_text: "actual fainting / collapse, or not fully waking up"
+    expr: null
+    note: "PLACEHOLDER — physician to fill: for which patients should this advice be shown?"
+
+categorical_synonym_values:   # findings.yaml lists synonyms for categorical findings without saying which value they mean
+  F_EPISODE_TIMING:
+    wakes_from_sleep: ["از خواب پریدم", "نصف شب"]
+    note: "Literal language mapping of the two existing fa synonyms. Physician/linguist to confirm."
+    review: {status: draft}

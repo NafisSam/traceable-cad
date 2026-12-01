@@ -1,0 +1,15 @@
+# Official sample case (README.md). The ONLY place where this case's answers live.
+# Scripted judge answers, keyed by action id. Facts come from README "Open items" #4:
+#   the patient did NOT lose consciousness, and eating helps. All other questions -> default_answer.
+# Physician: check the wording of the scripted answers.
+id: official_case
+status: draft
+lang: fa
+statement: "30-year-old woman: «من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و سرم گیج میرفت و دلهره یه اتفاق بدی رو داشتم.»"
+answers:
+  A_H_ACTUAL_LOC: "نه، بیهوش نشدم."
+  A_H_RELIEF_EATING: "بله، وقتی یه چیز شیرین خوردم بهتر شدم."
+default_answer: "نمی‌دونم"
+expected:            # for physician scoring; blank until the physician fills it
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

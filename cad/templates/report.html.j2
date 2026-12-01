@@ -1,0 +1,121 @@
+{% import "_trace.j2" as T %}
+<!doctype html>
+<html lang="{{ lang }}" dir="{{ L.dir }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ L.title }}</title>
+<style>
+:root { --bg:#fbfbf9; --fg:#1d1f21; --muted:#6b6f75; --line:#dcdcd6; --ok:#1f7a4d; --bad:#b3261e; --warn:#9a6700; --card:#ffffff; --code:#f1f1ec; }
+@media (prefers-color-scheme: dark) { :root { --bg:#16181b; --fg:#e7e7e3; --muted:#9a9ea5; --line:#33363b; --ok:#5cc28f; --bad:#ff8a80; --warn:#e0b84f; --card:#1e2125; --code:#262a2f; } }
+body { background:var(--bg); color:var(--fg); font:15px/1.55 system-ui, "Vazirmatn", "Segoe UI", Tahoma, sans-serif; margin:0; padding:24px 16px 64px; overflow-wrap:anywhere; }
+[dir=auto] { unicode-bidi: plaintext; }
+table { table-layout: fixed; } th { width: 30%; }
+main { max-width: 1000px; margin: 0 auto; }
+h1 { font-size: 22px; margin: 0 0 4px; } h2 { font-size: 17px; margin: 28px 0 8px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+.muted { color: var(--muted); font-size: 13px; } .ok { color: var(--ok); } .bad { color: var(--bad); } .warn { color: var(--warn); }
+.tag { font-size:12px; border:1px solid var(--line); border-radius:4px; padding:0 5px; }
+code { background: var(--code); border-radius: 3px; padding: 0 4px; font-size: 13px; direction: ltr; unicode-bidi: embed; }
+.span { font-weight: 600; } .prio { font-weight: 700; font-size: 18px; }
+.chain { border-inline-start: 3px solid var(--line); padding-inline-start: 10px; margin: 6px 0; }
+.upstream { margin-inline-start: 12px; }
+details.trace summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+table { border-collapse: collapse; width: 100%; } td, th { border-bottom: 1px solid var(--line); padding: 6px; text-align: start; vertical-align: top; }
+ul { margin: 4px 0; padding-inline-start: 20px; }
+.stmt { font-size: 16px; }
+</style>
+</head>
+<body><main>
+<h1>{{ L.title }}</h1>
+<div class="muted">engine {{ manifest.engine_version }} · KB {{ manifest.kb_hash[:12] }} · {{ manifest.model_id }} · {{ L.stop }}: {{ manifest.stop_reason }}</div>
+
+<h2>{{ L.statement }}</h2>
+<div class="card stmt" dir="auto">{{ run.statement }}</div>
+
+<h2>{{ L.actions }} ({{ run.steps|length }}/{{ manifest.max_actions }})</h2>
+{% for s in run.steps %}
+<div class="card">
+  <div><b>Q{{ s.idx }}</b> <code>{{ s.action_id }}</code> <span class="tag">{{ s.type }}</span> — {{ s.question }}</div>
+  <div>{{ L.answer }}: «<span dir="auto">{{ s.answer }}</span>»</div>
+  <div class="muted">{{ L.chosen }}: {{ s.selection.chosen.reason }}</div>
+  {% for r in s.selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}
+</div>
+{% endfor %}
+<div class="card"><b>{{ L.stop }}:</b> {{ manifest.stop_reason }}
+{% if final_selection %}{% for r in final_selection.rejected %}<div class="muted">{{ L.rejected }}: <code>{{ r.action_id }}</code> — {{ r.reason }}</div>{% endfor %}{% endif %}
+</div>
+
+{% if pathways %}
+<h2>{{ L.pathways }}</h2>
+{% for p in pathways %}<div class="card"><b class="bad">{{ p.id }}</b>{{ T.trace(p, L) }}</div>{% endfor %}
+{% endif %}
+
+<h2>{{ L.ddx }}</h2>
+{% for d in ddx %}{% set h = d.line.data %}
+<div class="card">
+  <div><span class="prio">{{ "%+d"|format(h.priority) }}</span> <b>{{ h.display|tr(lang) }}</b> <code>{{ d.line.id }}</code>
+   · {{ L.urgency }}: {{ h.urgency }} · {{ L.tier }}: {{ h.base_tier }}</div>
+  {{ T.trace(d.line, L) }}
+  <div><b>{{ L.for }}:</b>{% if not d['for'] %} <span class="muted">{{ L.none }}</span>{% endif %}</div>
+  <ul>{% for e in d['for'] %}<li><code>{{ e.data.rule }}</code> {{ "%+d"|format(e.data.delta) }} <span class="muted">({{ e.data.basis }})</span>{{ T.trace(e, L) }}</li>{% endfor %}</ul>
+  <div><b>{{ L.against }}:</b>{% if not d['against'] %} <span class="muted">{{ L.none }}</span>{% endif %}</div>
+  <ul>{% for e in d['against'] %}<li><code>{{ e.data.rule }}</code> {{ "%+d"|format(e.data.delta) }}{{ T.trace(e, L) }}</li>{% endfor %}</ul>
+  <div><b>{{ L.prove }}:</b></div>
+  <ul>{% for p in h.prove %}<li>{{ p.how|tr(lang) }}{% if p.source %} <code>{{ p.source }}</code>{% endif %}</li>{% endfor %}</ul>
+  <div><b>{{ L.rule_out }}:</b> {{ h.rule_out }}</div>
+  <div><b>{{ L.limits }}:</b> {{ (h.rule_out_limits or 'PLACEHOLDER — physician to fill')|tr(lang) }}</div>
+</div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.plan }}</h2>
+{% for p in plan %}
+<div class="card">
+  <div><span class="tag">{{ p.data.order }}</span> <code>{{ p.id }}</code> {{ p.data.do|tr(lang) }}</div>
+  {% for b in p.data.branches %}<div>↳ <b>{{ L['if'] }}</b> {{ b['if']|tr(lang) }} <b>{{ L.then }}</b> {{ b.then|tr(lang) }}{% if b.source %} <code>{{ b.source }}</code>{% endif %}</div>{% endfor %}
+  {% if p.data.must_not %}<div class="bad"><b>{{ L.must_not }}:</b> {{ p.data.must_not|tr(lang) }}</div>{% endif %}
+  {{ T.trace(p, L) }}
+</div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.safety_net }}</h2>
+{% for s in safety_net %}
+<div class="card"><span class="tag">{{ s.data.urgency }}</span> {{ s.data.instruction|tr(lang) }}{{ T.trace(s, L) }}</div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.counterfactuals }}</h2>
+{% for c in counterfactuals %}
+<div class="card"><div><b>Q{{ c.idx }}</b> <code>{{ c.action_id }}</code> — «{{ c.answer }}»</div>
+<ul>{% for it in c['items'] %}<li>{{ L.if_answer }} <code>{{ it.answer }}</code>:
+  {% if it.would_fire %}{{ L.would_fire }}: {% for r in it.would_fire %}<code>{{ r }}</code> {% endfor %}{% endif %}
+  {% if it.would_not_fire %}· {{ L.would_not_fire }}: {% for r in it.would_not_fire %}<code>{{ r }}</code> {% endfor %}{% endif %}
+  {% if it.decision_changes %}· {{ L.decision_changes }}: {{ it.decision_changes|join('; ') }}{% endif %}
+  {% if not it.would_fire and not it.would_not_fire and not it.decision_changes %}<span class="muted">no change</span>{% endif %}
+</li>{% endfor %}</ul></div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.ledger }}</h2>
+<div class="card">
+<div><b>{{ L.unknown }}:</b> {% for u in ledger.unknown %}<code>{{ u.finding }}</code>{% if u.placeholder %}<span class="warn">*</span>{% endif %} {% else %}{{ L.none }}{% endfor %}</div>
+<div><b>{{ L.uncertain }}:</b> {% for u in ledger.uncertain %}<code>{{ u.finding }}</code> «{{ u.span }}» {% else %}{{ L.none }}{% endfor %}</div>
+<div><b>{{ L.applicability }}:</b>{% if not ledger.applicability %} {{ L.none }}{% endif %}</div>
+<ul>{% for e in ledger.applicability %}<li><code>{{ e.rule }}</code> {{ e.event }} {{ e.source }} — {{ e.detail }}</li>{% endfor %}</ul>
+<div><b>{{ L.excluded }}:</b>{% if not ledger.excluded %} {{ L.none }}{% endif %}</div>
+<ul>{% for e in ledger.excluded %}<li><code>{{ e.hypothesis }}</code>: {% for b in e.blocks %}<code>{{ b.rule }}</code> {{ b.reason }} {% endfor %}</li>{% endfor %}</ul>
+<div><b>{{ L.unmapped }}:</b> {% for u in ledger.unmapped %}«{{ u }}» {% else %}{{ L.none }}{% endfor %}</div>
+<div><b>{{ L.rejected_obs }}:</b> {% for r in ledger.rejected_obs %}<code>{{ r.finding }}</code>={{ r.state }} ({{ r.reason }}) {% else %}{{ L.none }}{% endfor %}</div>
+{% if ledger.indeterminate_labs %}<div><b>labs indeterminate:</b> {% for l in ledger.indeterminate_labs %}<code>{{ l.lab_id }}</code> «{{ l.raw }}» {{ l.reason }} {% endfor %}</div>{% endif %}
+</div>
+
+<h2>{{ L.dropped }} ({{ dropped|length }})</h2>
+{% for l in dropped %}
+<div class="card"><code>{{ l.kind }}</code> <code>{{ l.id }}</code>
+<ul>{% for r in l.drop_reasons %}<li class="bad">{{ r }}</li>{% endfor %}</ul>{{ T.trace(l, L) }}</div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.kb_warnings }}</h2>
+<details class="card"><summary>{{ ledger.kb_warnings|length }}</summary><ul>{% for w in ledger.kb_warnings %}<li>{{ w }}</li>{% endfor %}</ul></details>
+
+<h2>{{ L.manifest }}</h2>
+<div class="card"><table>{% for k, v in manifest.items() %}<tr><th>{{ k }}</th><td><code>{{ v }}</code></td></tr>{% endfor %}</table></div>
+</main></body></html>

@@ -1,0 +1,36 @@
+# Candidate scope for "panic-like episodes, especially waking from sleep". PHYSICIAN MUST APPROVE.
+# priority fields are kept SEPARATE: evidence score (computed), urgency (fixed), base_tier (physician).
+# gate: a hypothesis can enter the output only if its gate fires (prevents irrelevant DDx = negative points).
+hypotheses:
+  - id: H_PANIC_ATTACK_NOCTURNAL
+    display: {en: "Nocturnal panic attack", fa: "حمله پانیک شبانه"}
+    urgency: routine
+    base_tier: leading_candidate
+    gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_DREAD = present"
+    prove:
+      - {how: "DSM-5-TR attack criteria met (>=4/13, peak within minutes)", source: S_DSM5TR/C1}
+      - {how: "medical/substance mimics excluded by indicated tests", source: S_DSM5TR/C3}
+    rule_out_limits: "Panic attack != panic disorder (needs >=1 month worry/behaviour change, S_DSM5TR/C2)."
+    sources: [S_DSM5TR, S_CRASKE_2005, S_NICE_CG113]
+
+  - id: H_HYPOGLYCEMIA
+    display: {en: "Hypoglycemia (fasting/nocturnal)", fa: "هیپوگلیسمی"}
+    urgency: high
+    base_tier: must_not_miss
+    gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] OR F_RELIEF_AFTER_EATING = present OR F_GLUCOSE_LOWERING_DRUG_ACCESS = present"
+    prove:
+      - {how: "Document Whipple's triad (glucose <55 mg/dL during symptoms, relief with glucose)", source: S_CRYER_2009/C1}
+    rule_out_limits: "A normal random daytime glucose does not exclude episodic hypoglycemia."
+    sources: [S_CRYER_2009, S_ENDOTEXT_HYPO, S_DIZON_1999]
+
+  - id: H_ARRHYTHMIA
+    display: {en: "Paroxysmal arrhythmia", fa: "آریتمی حمله‌ای"}
+    urgency: high
+    base_tier: must_not_miss
+    gate: "F_PALPITATIONS = present OR F_ACTUAL_LOC in [present, uncertain] OR F_PRESYNCOPE = present"
+    rule_out_limits: "Normal ECG between episodes does not exclude intermittent arrhythmia."
+    sources: [S_AAFP_PALP_2024, S_AAFP_FPE_2026_PALP, S_ACC_SYNCOPE_2017]
+
+  # Physician to add/approve: H_PANIC_DISORDER, H_OSA, H_SUBSTANCE_OR_WITHDRAWAL, H_THYROTOXICOSIS,
+  # H_NOCTURNAL_SEIZURE, H_ANEMIA, H_PHEOCHROMOCYTOMA (gated: paroxysmal HTN/headache/sweating),
+  # H_PE (gated: dyspnea/chest pain/risk factors; S_AHA_PE_2026).

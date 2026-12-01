@@ -1,0 +1,611 @@
+"""Load and validate the knowledge base (kb/*.yaml) with pydantic.
+
+Validation errors (KB refused):
+  * duplicate YAML keys (unless lenient=True -> downgraded to a warning, last value kept)
+  * a rule / plan step / branch / safety-net item / hypothesis `prove` cites an unknown source or claim
+  * a cited claim (or its source) has status `to_verify`
+  * an action / hypothesis / rule / plan step references an unknown finding / hypothesis / plan step
+  * a lab has no unit
+Warnings (KB loads, item is inert and listed in the uncertainty ledger):
+  * a condition string that is not machine-readable (free text)
+  * missing claim-level citation where the trace needs one
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal, Optional, Union
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, ValidationError
+
+from . import conditions as C
+
+KB_FILES = ["sources", "findings", "hypotheses", "actions", "rules", "plan", "safety_net", "labs"]
+EXTRA_FILES = ["_placeholders", "_draft_machine_conditions"]
+SOURCE_STATUSES = {"verified_primary", "verified_secondary", "to_verify", "n/a"}
+CITABLE_STATUSES = {"verified_primary", "verified_secondary"}
+
+# Engine built-in findings (demographics). Not medical content: plain patient descriptors.
+BUILTIN_FINDINGS = [
+    {"id": "D_AGE", "value_type": "numeric", "unit": "year", "builtin": True,
+     "note": "Engine demographic: age in years, from the patient statement."},
+    {"id": "D_SEX", "value_type": "categorical", "values": ["female", "male"], "builtin": True,
+     "note": "Engine demographic, from the patient statement."},
+]
+
+
+class KBError(Exception):
+    def __init__(self, errors: list[str]):
+        super().__init__("KB validation failed:\n  - " + "\n  - ".join(errors))
+        self.errors = errors
+
+
+def is_placeholder(status: Any) -> bool:
+    return isinstance(status, str) and status.strip().upper().startswith("PLACEHOLDER")
+
+
+# ---------------------------------------------------------------- YAML loader with duplicate-key detection
+
+class _DupKeyLoader(yaml.SafeLoader):
+    duplicates: list[str]
+
+
+def _construct_mapping(loader: _DupKeyLoader, node, deep=False):
+    seen = {}
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            loader.duplicates.append(
+                f"duplicate key '{key}' at line {key_node.start_mark.line + 1} "
+                f"(first at line {seen[key] + 1}) in {loader.name}")
+        seen[key] = key_node.start_mark.line
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+_DupKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _construct_mapping)
+
+
+def load_yaml(path: Path) -> tuple[Any, list[str]]:
+    text = path.read_text(encoding="utf-8")
+    loader = _DupKeyLoader(text)
+    loader.name = path.name
+    loader.duplicates = []
+    try:
+        data = loader.get_single_data()
+    finally:
+        loader.dispose()
+    return data, loader.duplicates
+
+
+# ---------------------------------------------------------------- models
+
+class _M(BaseModel):
+    model_config = ConfigDict(extra="allow", populate_by_name=True)
+
+
+class Claim(_M):
+    id: str
+    text: str
+    locator: Optional[str] = None
+    status: Optional[str] = None
+
+
+class Source(_M):
+    id: str
+    citation: str
+    type: Optional[str] = None
+    status: str
+    applies_when: Optional[str] = None
+    do_not_use_when: Optional[str] = None
+    claims: list[Claim] = Field(default_factory=list)
+
+    def claim(self, cid: str) -> Optional[Claim]:
+        return next((c for c in self.claims if c.id == cid), None)
+
+
+class Finding(_M):
+    id: str
+    value_type: Literal["boolean", "categorical", "numeric"]
+    values: Optional[list[str]] = None
+    unit: Optional[str] = None
+    subtype: Optional[list[str]] = None
+    synonyms: dict[str, list[str]] = Field(default_factory=dict)
+    note: Optional[str] = None
+    status: Optional[str] = None
+    builtin: bool = False
+
+    @property
+    def placeholder(self) -> bool:
+        return is_placeholder(self.status)
+
+
+class Prove(_M):
+    how: str
+    source: str
+
+
+class Hypothesis(_M):
+    id: str
+    display: dict[str, str] = Field(default_factory=dict)
+    urgency: Optional[str] = None
+    base_tier: Optional[str] = None
+    gate: Optional[str] = None
+    prove: list[Prove] = Field(default_factory=list)
+    rule_out_limits: Optional[str] = None
+    sources: list[str] = Field(default_factory=list)
+    status: Optional[str] = None
+
+    @property
+    def placeholder(self) -> bool:
+        return is_placeholder(self.status)
+
+
+class Separates(_M):
+    pair: list[str]
+    strength: float
+
+
+class Action(_M):
+    id: str
+    type: Literal["history", "exam", "lab"]
+    text: dict[str, str]
+    eligible_when: Optional[str] = None
+    rationale: Optional[str] = None
+    updates: list[str] = Field(default_factory=list)
+    separates: list[Separates] = Field(default_factory=list)
+    changes_management: Optional[str] = None
+    burden: Literal["low", "medium", "high"] = "low"
+    source: Optional[str] = None
+    lab_id: Optional[str] = None
+
+
+class Rule(_M):
+    id: str
+    kind: Optional[str] = None
+    when: str
+    then: dict[str, Any]
+    basis: Optional[str] = None
+    source: Union[str, list[str], None] = None
+    review: Optional[dict[str, Any]] = None
+
+    @property
+    def sources(self) -> list[str]:
+        if self.source is None:
+            return []
+        return [self.source] if isinstance(self.source, str) else list(self.source)
+
+    @property
+    def rtype(self) -> str:
+        if self.kind == "safety":
+            return "safety"
+        if "block_label" in self.then:
+            return "block"
+        if "hypothesis" in self.then:
+            return "score"
+        return "unknown"
+
+
+class Branch(_M):
+    if_: str = Field(alias="if")
+    then: str
+    source: Optional[str] = None
+
+
+class PlanStep(_M):
+    id: str
+    order: int
+    indication: Optional[str] = None
+    do: str
+    branches: list[Branch] = Field(default_factory=list)
+    must_not: Optional[str] = None
+    source: Union[str, list[str], None] = None
+    status: Optional[str] = None
+
+    @property
+    def sources(self) -> list[str]:
+        if self.source is None:
+            return []
+        return [self.source] if isinstance(self.source, str) else list(self.source)
+
+    @property
+    def placeholder(self) -> bool:
+        return is_placeholder(self.status)
+
+
+class SafetyNetItem(_M):
+    id: str
+    trigger: str
+    instruction: dict[str, str]
+    urgency: Optional[str] = None
+    source: Optional[str] = None
+    review: Optional[dict[str, Any]] = None
+
+
+class LabYield(_M):
+    if_: str = Field(alias="if")
+    finding: str
+
+
+class Lab(_M):
+    id: str
+    name: str
+    unit: Optional[str] = None
+    alt_units: dict[str, float] = Field(default_factory=dict)
+    ref_range: dict[str, Any] = Field(default_factory=dict)
+    noise_band: float = 0.05
+    yields_findings: list[LabYield] = Field(default_factory=list)
+    indicated_when: Optional[str] = None
+    source: Optional[str] = None
+    burden: Optional[str] = None
+
+    @property
+    def is_template(self) -> bool:
+        return self.id == "L_TEMPLATE" or "<" in (self.name or "")
+
+
+@dataclass
+class Applicability:
+    source_id: str
+    applies_text: Optional[str]
+    applies_ast: Optional[C.Node]
+    dnu_text: Optional[str]
+    dnu_ast: Optional[C.Node]
+    draft: bool
+
+
+@dataclass
+class KB:
+    root: Path
+    sources: dict[str, Source]
+    findings: dict[str, Finding]
+    hypotheses: dict[str, Hypothesis]
+    actions: dict[str, Action]
+    rules: list[Rule]
+    plan_steps: dict[str, PlanStep]
+    safety_net: dict[str, SafetyNetItem]
+    labs: dict[str, Lab]
+    applicability: dict[str, Applicability]
+    sn_show_when: dict[str, tuple[Optional[str], Optional[C.Node]]]
+    categorical_synonyms: dict[str, dict[str, list[str]]]
+    asts: dict[str, Optional[C.Node]] = field(default_factory=dict)   # condition text -> AST (None = unparseable)
+    warnings: list[str] = field(default_factory=list)
+    kb_hash: str = ""
+
+    # -------- helpers
+    def ast(self, text: Optional[str]) -> Optional[C.Node]:
+        if text is None:
+            return None
+        if text not in self.asts:
+            self.asts[text], _ = C.try_parse(text)
+        return self.asts[text]
+
+    def extractable_findings(self) -> list[Finding]:
+        return [f for f in self.findings.values() if not f.placeholder]
+
+    def citation(self, ref: str) -> tuple[Optional[Source], Optional[Claim]]:
+        sid, _, cid = ref.partition("/")
+        src = self.sources.get(sid)
+        return src, (src.claim(cid) if (src and cid) else None)
+
+    def citation_status(self, ref: str) -> Optional[str]:
+        src, claim = self.citation(ref)
+        if not src:
+            return None
+        return (claim.status if claim and claim.status else src.status)
+
+    def all_conditions(self) -> list[tuple[str, str]]:
+        """(where, condition_text) for every machine condition in the KB."""
+        out = []
+        for h in self.hypotheses.values():
+            if h.gate:
+                out.append((f"hypothesis {h.id}.gate", h.gate))
+        for a in self.actions.values():
+            if a.eligible_when:
+                out.append((f"action {a.id}.eligible_when", a.eligible_when))
+        for r in self.rules:
+            out.append((f"rule {r.id}.when", r.when))
+        for p in self.plan_steps.values():
+            if p.indication:
+                out.append((f"plan {p.id}.indication", p.indication))
+        for sid, ap in self.applicability.items():
+            if ap.applies_ast is not None:
+                out.append((f"source {sid}.applies_when (draft expr)", C.describe(ap.applies_ast)))
+            if ap.dnu_ast is not None:
+                out.append((f"source {sid}.do_not_use_when (draft expr)", C.describe(ap.dnu_ast)))
+        for sid, (txt, _) in self.sn_show_when.items():
+            if txt:
+                out.append((f"safety_net {sid}.show_when (draft expr)", txt))
+        for lab in self.labs.values():
+            if lab.indicated_when:
+                out.append((f"lab {lab.id}.indicated_when", lab.indicated_when))
+        return out
+
+
+# ---------------------------------------------------------------- loading
+
+def _hash_kb(root: Path) -> str:
+    h = hashlib.sha256()
+    for p in sorted(root.glob("*.yaml")):
+        h.update(p.name.encode())
+        h.update(p.read_bytes())
+    return h.hexdigest()
+
+
+def _lab_to_action(lab: Lab, burden: str) -> Action:
+    return Action(
+        id=f"A_L_{lab.id}", type="lab",
+        text={"en": f"{lab.name} ({lab.unit})", "fa": f"{lab.name} ({lab.unit})"},
+        eligible_when=lab.indicated_when,
+        updates=[y.finding for y in lab.yields_findings],
+        burden=lab.burden or burden, source=lab.source, lab_id=lab.id)
+
+
+def load_kb(root: str | Path = "kb", lenient: bool = False, lab_default_burden: str = "medium") -> KB:
+    root = Path(root)
+    errors: list[str] = []
+    warnings: list[str] = []
+    raw: dict[str, Any] = {}
+
+    for name in KB_FILES + EXTRA_FILES:
+        p = root / f"{name}.yaml"
+        if not p.exists():
+            if name in KB_FILES:
+                errors.append(f"missing KB file {p.name}")
+            raw[name] = {}
+            continue
+        try:
+            data, dups = load_yaml(p)
+        except yaml.YAMLError as e:
+            errors.append(f"{p.name}: YAML error: {e}")
+            raw[name] = {}
+            continue
+        for d in dups:
+            (warnings if lenient else errors).append(
+                d + (" — LENIENT: last value kept; physician must resolve" if lenient else ""))
+        raw[name] = data or {}
+
+    def models(cls, items, where):
+        out = []
+        for it in items or []:
+            try:
+                out.append(cls.model_validate(it))
+            except ValidationError as e:
+                ident = it.get("id") if isinstance(it, dict) else it
+                errors.append(f"{where} {ident}: schema error: {e.errors()[0]['loc']} {e.errors()[0]['msg']}")
+        return out
+
+    ph = raw.get("_placeholders", {}) or {}
+    sources = models(Source, raw["sources"].get("sources"), "source")
+    findings = models(Finding, BUILTIN_FINDINGS + list(raw["findings"].get("findings") or [])
+                      + list(ph.get("findings") or []), "finding")
+    hyps = models(Hypothesis, list(raw["hypotheses"].get("hypotheses") or []) + list(ph.get("hypotheses") or []),
+                  "hypothesis")
+    actions = models(Action, raw["actions"].get("actions"), "action")
+    rules = models(Rule, raw["rules"].get("rules"), "rule")
+    steps = models(PlanStep, list(raw["plan"].get("plan_steps") or []) + list(ph.get("plan_steps") or []), "plan step")
+    sn = models(SafetyNetItem, raw["safety_net"].get("safety_net"), "safety_net")
+    labs_all = models(Lab, raw["labs"].get("labs"), "lab")
+
+    def index(items, kind):
+        d = {}
+        for it in items:
+            if it.id in d:
+                errors.append(f"duplicate {kind} id {it.id}")
+            d[it.id] = it
+        return d
+
+    kb = KB(
+        root=root,
+        sources=index(sources, "source"),
+        findings=index(findings, "finding"),
+        hypotheses=index(hyps, "hypothesis"),
+        actions=index(actions, "action"),
+        rules=rules,
+        plan_steps=index(steps, "plan step"),
+        safety_net=index(sn, "safety_net"),
+        labs={},
+        applicability={},
+        sn_show_when={},
+        categorical_synonyms={},
+        warnings=warnings,
+    )
+
+    # labs: template entries are skipped; real labs need a unit and become lab actions
+    for lab in labs_all:
+        if lab.is_template:
+            warnings.append(f"lab {lab.id}: template entry skipped (organizer lab list pending — PLACEHOLDER)")
+            continue
+        if not lab.unit or "<" in lab.unit:
+            errors.append(f"lab {lab.id}: no unit")
+            continue
+        kb.labs[lab.id] = lab
+        act = _lab_to_action(lab, lab_default_burden)
+        kb.actions[act.id] = act
+
+    # draft machine conditions
+    draft = raw.get("_draft_machine_conditions", {}) or {}
+    aw, dnu = draft.get("applies_when") or {}, draft.get("do_not_use_when") or {}
+    for sid, src in kb.sources.items():
+        a_entry, d_entry = aw.get(sid) or {}, dnu.get(sid) or {}
+        a_txt, d_txt = a_entry.get("expr"), d_entry.get("expr")
+        a_ast = d_ast = None
+        if a_txt:
+            a_ast, err = C.try_parse(a_txt)
+            if err:
+                errors.append(f"draft applies_when for {sid}: {err}")
+        else:
+            warnings.append(f"source {sid}: applies_when not machine-readable ({src.applies_when!r}) — "
+                            f"PLACEHOLDER; rules citing it never fire")
+        if d_txt:
+            d_ast, err = C.try_parse(d_txt)
+            if err:
+                errors.append(f"draft do_not_use_when for {sid}: {err}")
+        elif src.do_not_use_when:
+            warnings.append(f"source {sid}: do_not_use_when not machine-readable ({src.do_not_use_when!r}) — PLACEHOLDER")
+        kb.applicability[sid] = Applicability(sid, a_txt, a_ast, d_txt, d_ast, draft=True)
+    for sid in list(aw) + list(dnu):
+        if sid not in kb.sources:
+            errors.append(f"draft applicability refers to unknown source {sid}")
+
+    for sid, item in kb.safety_net.items():
+        entry = (draft.get("safety_net_show_when") or {}).get(sid) or {}
+        txt = entry.get("expr")
+        ast = None
+        if txt:
+            ast, err = C.try_parse(txt)
+            if err:
+                errors.append(f"draft show_when for {sid}: {err}")
+        else:
+            warnings.append(f"safety_net {sid}: no machine show_when (trigger is free text) — PLACEHOLDER; never shown")
+        kb.sn_show_when[sid] = (txt, ast)
+
+    for fid, mapping in (draft.get("categorical_synonym_values") or {}).items():
+        vals = {k: v for k, v in mapping.items() if k not in ("note", "review")}
+        f = kb.findings.get(fid)
+        if not f or f.value_type != "categorical":
+            errors.append(f"categorical_synonym_values: {fid} is not a categorical finding")
+            continue
+        for v in vals:
+            if v not in (f.values or []):
+                errors.append(f"categorical_synonym_values: {fid} has no value {v}")
+        kb.categorical_synonyms[fid] = vals
+
+    _validate(kb, errors, warnings)
+    kb.kb_hash = _hash_kb(root)
+    if errors:
+        raise KBError(errors)
+    return kb
+
+
+def _check_ref(kb: KB, ref: str, where: str, errors: list[str], warnings: list[str], need_claim: bool):
+    sid, _, cid = ref.partition("/")
+    src = kb.sources.get(sid)
+    if not src:
+        errors.append(f"{where}: unknown source {sid}")
+        return
+    if src.status not in SOURCE_STATUSES:
+        errors.append(f"{where}: source {sid} has unknown status {src.status!r}")
+    if cid:
+        claim = src.claim(cid)
+        if not claim:
+            errors.append(f"{where}: unknown claim {ref}")
+            return
+        status = claim.status or src.status
+        if status == "to_verify":
+            errors.append(f"{where}: cites {ref} whose status is to_verify")
+    else:
+        if src.status == "to_verify":
+            errors.append(f"{where}: cites source {sid} whose status is to_verify")
+        if need_claim:
+            warnings.append(f"{where}: cites source {sid} without a claim id — trace incomplete, line will be dropped")
+
+
+def _validate(kb: KB, errors: list[str], warnings: list[str]):
+    findings, hyps, steps = kb.findings, kb.hypotheses, kb.plan_steps
+
+    def check_cond(where: str, text: Optional[str]):
+        if text is None:
+            return
+        ast, err = C.try_parse(text)
+        kb.asts[text] = ast
+        if err:
+            warnings.append(f"{where}: condition not machine-readable ({text!r}) — PLACEHOLDER; evaluates false")
+            return
+        for atom in C.iter_atoms(ast):
+            if atom.op in ("gated", "in_output"):
+                if atom.ident not in hyps:
+                    errors.append(f"{where}: unknown hypothesis {atom.ident}")
+            elif atom.ident not in findings:
+                errors.append(f"{where}: unknown finding {atom.ident}")
+            else:
+                f = findings[atom.ident]
+                if f.value_type == "categorical" and atom.op in ("=", "in"):
+                    for v in atom.values:
+                        if v not in (f.values or []) and v != "unknown":
+                            errors.append(f"{where}: {atom.ident} has no value {v!r}")
+
+    for h in hyps.values():
+        check_cond(f"hypothesis {h.id}.gate", h.gate)
+        for p in h.prove:
+            _check_ref(kb, p.source, f"hypothesis {h.id}.prove", errors, warnings, need_claim=True)
+        for s in h.sources:
+            _check_ref(kb, s, f"hypothesis {h.id}.sources", errors, warnings, need_claim=False)
+        if h.gate and not h.prove:
+            warnings.append(f"hypothesis {h.id}: no `prove` entry — no claim-level gate citation (PLACEHOLDER); "
+                            f"DDx line will be dropped by the audit gate")
+
+    for a in kb.actions.values():
+        check_cond(f"action {a.id}.eligible_when", a.eligible_when)
+        for fid in a.updates:
+            if fid not in findings:
+                errors.append(f"action {a.id}: updates unknown finding {fid}")
+        for sp in a.separates:
+            for hid in sp.pair:
+                if hid not in hyps:
+                    errors.append(f"action {a.id}: separates unknown hypothesis {hid}")
+        if a.source:
+            _check_ref(kb, a.source, f"action {a.id}", errors, warnings, need_claim=False)
+
+    for r in kb.rules:
+        check_cond(f"rule {r.id}.when", r.when)
+        if not r.sources:
+            errors.append(f"rule {r.id}: no source")
+        for s in r.sources:
+            _check_ref(kb, s, f"rule {r.id}", errors, warnings, need_claim=True)
+        t = r.rtype
+        if t == "score":
+            if r.then["hypothesis"] not in hyps:
+                errors.append(f"rule {r.id}: unknown hypothesis {r.then['hypothesis']}")
+            d = r.then.get("delta")
+            if not isinstance(d, int) or not -2 <= d <= 2:
+                errors.append(f"rule {r.id}: delta must be an integer in -2..+2")
+        elif t == "block":
+            if r.then["block_label"] not in hyps:
+                errors.append(f"rule {r.id}: blocks unknown hypothesis {r.then['block_label']}")
+        elif t == "safety":
+            fp = r.then.get("force_plan")
+            if fp and fp not in steps:
+                errors.append(f"rule {r.id}: force_plan unknown plan step {fp}")
+        else:
+            errors.append(f"rule {r.id}: cannot tell rule type from `then`")
+
+    for p in steps.values():
+        check_cond(f"plan {p.id}.indication", p.indication)
+        for s in p.sources:
+            _check_ref(kb, s, f"plan {p.id}", errors, warnings, need_claim=True)
+        for b in p.branches:
+            if b.source:
+                _check_ref(kb, b.source, f"plan {p.id} branch", errors, warnings, need_claim=True)
+        if p.placeholder:
+            warnings.append(f"plan step {p.id}: PLACEHOLDER stub")
+
+    for s in kb.safety_net.values():
+        if s.source:
+            _check_ref(kb, s.source, f"safety_net {s.id}", errors, warnings, need_claim=True)
+        else:
+            errors.append(f"safety_net {s.id}: no source")
+    for sid, (txt, ast) in kb.sn_show_when.items():
+        if txt:
+            check_cond(f"safety_net {sid}.show_when", txt)
+
+    for sid, ap in kb.applicability.items():
+        for txt in (ap.applies_text, ap.dnu_text):
+            if txt:
+                check_cond(f"source {sid} applicability", txt)
+
+    for lab in kb.labs.values():
+        check_cond(f"lab {lab.id}.indicated_when", lab.indicated_when)
+        for y in lab.yields_findings:
+            if y.finding not in findings:
+                errors.append(f"lab {lab.id}: yields unknown finding {y.finding}")
+        if lab.source:
+            _check_ref(kb, lab.source, f"lab {lab.id}", errors, warnings, need_claim=True)
+
+    for f in findings.values():
+        if f.placeholder:
+            warnings.append(f"finding {f.id}: PLACEHOLDER stub (never extracted)")
+    for h in hyps.values():
+        if h.placeholder:
+            warnings.append(f"hypothesis {h.id}: PLACEHOLDER stub (no gate, never output)")

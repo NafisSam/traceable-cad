@@ -1,0 +1,28 @@
+# traceable-cad runtime configuration (engineering settings, NOT medical content).
+
+engine_version: "0.1.0"
+max_actions: 5
+
+# Hard stop on LLM spend, per run (USD).
+cost_cap_usd: 3.0
+
+# Selector heuristic U(a) = D(a) x A(a) x C(a) - B(a). Labelled a heuristic, not information gain.
+selector:
+  # C(a): how reliably the answer to this kind of action maps onto finding ids.
+  mapping_confidence: {history: 0.9, exam: 1.0, lab: 1.0}
+  # B(a): numeric burden for the KB's ordinal burden labels.
+  burden: {low: 0.1, medium: 0.3, high: 0.6}
+  # Burden for auto-generated lab actions (labs.yaml has no burden field). PLACEHOLDER — physician to confirm.
+  lab_default_burden: medium
+
+llm:
+  default_models:
+    anthropic: claude-haiku-5-5
+    openrouter: null          # entered at first run (exact OpenRouter id for the Gemma model)
+  max_output_tokens: 1500
+  timeout_s: 60
+  # USD per million tokens. PLACEHOLDER — verify on the provider pricing page before the event
+  # (sources.yaml notes the Haiku price quoted by another LLM is unverified).
+  # A run refuses to call a model whose price is null unless --allow-unpriced is given.
+  prices_usd_per_mtok:
+    claude-haiku-5-5: {input: null, output: null}

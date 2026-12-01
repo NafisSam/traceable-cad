@@ -1,0 +1,28 @@
+# One rule = one coherent job. Every rule cites source_id/claim_id and passes the applicability check.
+# delta: ordinal evidence weight -2..+2 (physician-curated, NOT a likelihood ratio).
+rules:
+  - id: R_NOCT_PANIC_01
+    when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_DREAD = present"
+    then: {hypothesis: H_PANIC_ATTACK_NOCTURNAL, delta: +1}
+    basis: review
+    source: S_CRASKE_2005/C1
+    review: {status: draft, by: null, date: null}
+
+  - id: R_HYPO_WHIPPLE_01
+    when: "F_RELIEF_AFTER_EATING = present AND F_EPISODE_TIMING in [wakes_from_sleep, both]"
+    then: {hypothesis: H_HYPOGLYCEMIA, delta: +2}
+    basis: guideline + case_series
+    source: [S_CRYER_2009/C1, S_DIZON_1999/C1]
+    review: {status: draft, by: null, date: null}
+
+  - id: R_PANIC_DISORDER_BLOCK_01
+    when: "F_DURATION_DAYS < 30"
+    then: {block_label: H_PANIC_DISORDER, reason: "duration criterion not met"}
+    basis: diagnostic_criteria
+    source: S_DSM5TR/C2
+
+  - id: R_SAFETY_LOC_UNCERTAIN_01
+    kind: safety
+    when: "F_ACTUAL_LOC in [present, uncertain]"
+    then: {activate_pathway: TLOC, force_plan: P_TLOC_INITIAL}
+    source: S_NICE_CG109/C1

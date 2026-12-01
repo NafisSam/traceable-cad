@@ -1,0 +1,192 @@
+# Source registry — v0.1 (2026-11-24)
+# status:
+#   verified_primary   = record confirmed in PubMed / official publisher page
+#   verified_secondary = existence confirmed; specific claim seen only in a secondary summary -> physician must check the original text
+#   to_verify          = cited by another LLM or from memory; NOT yet checked. Do not use in rules until verified.
+# applicability: the engine refuses to attach a source to a rule whose patient context falls outside `applies_when`.
+# claims: each claim the KB relies on. A rule cites source_id + claim_id, never the source alone.
+
+sources:
+
+  - id: S_DSM5TR
+    citation: "American Psychiatric Association. Diagnostic and Statistical Manual of Mental Disorders, 5th ed., Text Revision (DSM-5-TR). 2022."
+    type: diagnostic_criteria
+    status: verified_secondary
+    applies_when: "any adult with panic-like episodes"
+    claims:
+      - id: C1
+        text: "Panic attack = abrupt surge of intense fear/discomfort peaking within minutes, with >=4 of 13 symptoms."
+      - id: C2
+        text: "Panic disorder requires recurrent unexpected attacks + >=1 month of persistent worry or maladaptive behaviour change."
+      - id: C3
+        text: "Panic disorder is not diagnosed if attacks are attributable to a substance/medication or another medical condition (e.g., hyperthyroidism, cardiopulmonary disorders)."
+    verified_via: "BMJ Best Practice topic 121; Medscape; Canadian anxiety guideline 2014 Table 11"
+    todo: "Physician to check wording against DSM-5-TR text."
+
+  - id: S_NICE_CG113
+    citation: "NICE CG113. Generalised anxiety disorder and panic disorder in adults: management. Published 2011; last updated April 2026."
+    url: "https://www.nice.org.uk/guidance/cg113"
+    type: guideline
+    status: verified_secondary
+    applies_when: "adults >=18 with GAD or panic disorder (with or without agoraphobia or panic attacks)"
+    claims:
+      - id: C1
+        text: "A person presenting with a panic attack (A&E or other settings) should undergo the minimum investigations necessary to exclude acute physical problems."
+        locator: "Rec 1.3.6 (per nice.org.uk/guidance/cg113/chapter/1-guidance)"
+      - id: C2
+        text: "Stepped care: self-help for mild-moderate (1.3.9); CBT or antidepressant for moderate-severe (1.3.12); an SSRI licensed for panic disorder unless otherwise indicated (1.3.25)."
+        locator: "Recs 1.3.9, 1.3.12, 1.3.25 (per chapter/1-guidance)"
+      - id: C3
+        text: "Benzodiazepines are associated with a less good outcome in the long term and should not be prescribed for panic disorder."
+        locator: "Rec 1.3.20 (per chapter/1-guidance)"
+    status: verified_primary
+    todo: "NICE renumbered recommendations in the April 2026 update (added 1.3.10, 1.3.13). Before submission, confirm numbers against the current PDF; if they shifted, update locators."
+
+  - id: S_NICE_CG109
+    citation: "NICE CG109. Transient loss of consciousness ('blackouts') in over 16s. Published 2010; last updated 21 Nov 2023."
+    url: "https://www.nice.org.uk/guidance/cg109"
+    type: guideline
+    status: verified_primary
+    applies_when: "age >16 AND (actual_loss_of_consciousness = present OR uncertain)"
+    do_not_use_when: "actual_loss_of_consciousness = absent (pure presyncope)"
+    claims:
+      - id: C1
+        text: "If it is uncertain whether TLoC occurred, assume TLoC until proven otherwise."
+        locator: "Recommendations, 1.1.1 'Determining whether the person had TLoC'"
+      - id: C2
+        text: "Gather event details: posture before the event, prodrome (sweating, feeling warm), appearance, movements, tongue biting, injury."
+        locator: "1.1.1"
+    todo: "Record red-flag recommendation numbers (e.g. ECG abnormality, exertional TLoC) directly from the guideline. Do NOT use the section number '1.1.4.2' quoted by GPT until checked."
+
+  # Case note: the patient did NOT lose consciousness. Syncope/TLoC sources stay in the KB for generality,
+  # but their applies_when blocks them for pure presyncope.
+  - id: S_ACC_SYNCOPE_2017
+    citation: "Shen WK, et al. 2017 ACC/AHA/HRS Guideline for the Evaluation and Management of Patients With Syncope. Circulation. 2017;136(5):e60-e122."
+    doi: "10.1161/CIR.0000000000000499"
+    pmid: "28280231"
+    type: guideline
+    status: verified_primary
+    applies_when: "syncope (actual loss of consciousness)"
+    do_not_use_when: "pure presyncope without LOC"
+    claims:
+      - id: C1
+        text: "Routine comprehensive laboratory testing is not useful in syncope evaluation; testing should be targeted."
+        status: to_verify
+    todo: "Abstract not available in PubMed; open the full text to confirm C1 and its class/LOE."
+
+  - id: S_AAFP_PALP_2024
+    citation: "Gauer RL, Thomas MF, McNutt RA. Palpitations: Evaluation, Management, and Wearable Smart Devices. Am Fam Physician. 2024;110(3):259-269."
+    pmid: "39283849"
+    type: review
+    status: verified_primary
+    applies_when: "palpitations = present"
+    do_not_use_when: "palpitations = absent or unknown"
+    claims:
+      - id: C1
+        text: "History, examination and directed testing identify the cause of palpitations in about 40% of patients."
+
+  - id: S_AAFP_FPE_2026_PALP
+    citation: "AAFP FP Essentials 562: Cardiovascular Signs and Symptoms — Palpitations monitoring. 2026."
+    url: "https://www.aafp.org/fpe/2026/562-cardiovascular-signs-symptoms/palpitations-monitoring"
+    type: review
+    status: verified_secondary
+    applies_when: "palpitations = present"
+    claims:
+      - id: C1
+        text: "All patients presenting with palpitations should have a 12-lead ECG; ambulatory ECG monitoring is the mainstay of evaluation."
+
+  - id: S_CRYER_2009
+    citation: "Cryer PE, et al. Evaluation and management of adult hypoglycemic disorders: an Endocrine Society Clinical Practice Guideline. J Clin Endocrinol Metab. 2009;94(3):709-728."
+    doi: "10.1210/jc.2008-1410"
+    pmid: "19088155"
+    type: guideline
+    status: verified_primary
+    applies_when: "suspected hypoglycemia in adults"
+    claims:
+      - id: C1
+        text: "Evaluate and manage hypoglycemia only when Whipple's triad is documented (symptoms/signs, low plasma glucose, resolution after glucose is raised)."
+      - id: C2
+        text: "Without diabetes: first pursue clinical clues — drugs, critical illness, hormone deficiency, non-islet-cell tumours."
+      - id: C3
+        text: "If endogenous hyperinsulinism is suspected: during hypoglycemia measure plasma glucose, insulin, C-peptide, proinsulin, beta-hydroxybutyrate, circulating oral hypoglycemic agents; also insulin antibodies."
+
+  - id: S_ENDOTEXT_HYPO
+    citation: "Endotext: Hypoglycemia / Non-diabetic hypoglycemia chapters. NCBI Bookshelf NBK279137 and NBK355894."
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK279137/"
+    type: textbook
+    status: verified_secondary
+    applies_when: "suspected hypoglycemia"
+    claims:
+      - id: C1
+        text: "Whipple threshold: plasma glucose <55 mg/dL (3.0 mmol/L)."
+      - id: C2
+        text: "Fasting hypoglycemia = >5 h after last meal; 72-h supervised fast with insulin/C-peptide/glucose every 4-6 h if a spontaneous episode cannot be captured."
+
+  - id: S_DIZON_1999
+    citation: "Dizon AM, Kowalyk S, Hoogwerf BJ. Neuroglycopenic and other symptoms in patients with insulinomas. Am J Med. 1999;106(3):307-310."
+    doi: "10.1016/s0002-9343(99)00021-2"
+    pmid: "10190379"
+    type: case_series
+    status: verified_primary
+    applies_when: "suspected hypoglycemia"
+    claims:
+      - id: C1
+        text: "In 59 insulinoma patients, food ingestion relieved symptoms in 71%; 64% carried a prior neurological diagnosis (often seizure disorder)."
+
+  - id: S_CRASKE_2005
+    citation: "Craske MG, Tsao JC. Assessment and treatment of nocturnal panic attacks. Sleep Med Rev. 2005;9(3):173-184."
+    doi: "10.1016/j.smrv.2004.11.003"
+    pmid: "15893248"
+    type: review
+    status: verified_primary
+    applies_when: "episodes waking the patient from sleep"
+    claims:
+      - id: C1
+        text: "44-71% of patients with panic disorder report at least one nocturnal panic attack."
+      - id: C2
+        text: "Nocturnal panic is a non-REM event distinct from sleep terrors, sleep apnea, nightmares; assessment focuses on ruling out other explanations (interview, polysomnography, ambulatory recording)."
+      - id: C3
+        text: "CBT has supporting evidence for nocturnal panic; controlled pharmacological evidence is lacking."
+
+  - id: S_KAPUR_2017
+    citation: "Kapur VK, et al. Clinical Practice Guideline for Diagnostic Testing for Adult Obstructive Sleep Apnea (AASM). J Clin Sleep Med. 2017;13(3):479-504."
+    doi: "10.5664/jcsm.6506"
+    pmid: "28162150"
+    type: guideline
+    status: verified_primary
+    applies_when: "clinical concern for OSA after sleep evaluation"
+    claims:
+      - id: C1
+        text: "Questionnaires/prediction tools should not be used to diagnose OSA without PSG or home sleep apnea testing (STRONG)."
+      - id: C2
+        text: "PSG or technically adequate HSAT for uncomplicated adults with signs/symptoms of increased risk of moderate-severe OSA (STRONG)."
+
+  - id: S_NRDP_ANXIETY_2017
+    citation: "Craske MG, et al. Anxiety disorders. Nat Rev Dis Primers. 2017;3:17024 (author manuscript PMC11009418, Table 1)."
+    doi: "10.1038/nrdp.2017.24"
+    type: review
+    status: verified_secondary
+    applies_when: "panic-like presentation, medical differential"
+    claims:
+      - id: C1
+        text: "Differential table: hyperthyroidism, pheochromocytoma (plasma metanephrines — second-tier, not routine), cardiac disease (second tier if unclear)."
+
+  - id: S_AHA_PE_2026
+    citation: "2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation. 2026;153(12):e977-e1051."
+    doi: "10.1161/CIR.0000000000001415"
+    pmid: "41712677"
+    type: guideline
+    status: verified_primary
+    applies_when: "clinical suspicion of acute PE (dyspnea/chest pain/risk factors) — gated by a trigger rule"
+    do_not_use_when: "no PE trigger finding"
+
+  - id: S_PHYSICIAN
+    citation: "Physician judgement (team clinical lead), reviewed and dated."
+    type: physician_opinion
+    status: n/a
+    applies_when: "only where no guideline/textbook addresses the step; must be labelled as opinion in output"
+
+# NOT VERIFIED — claims from other LLM answers. Do not cite until checked:
+#   - "Claude Haiku 5.5 pricing $0.10/$0.50 per M tokens" -> check provider pricing page before the event
+#   - "NICE CG113 reviewed Sept 2026, update needed" -> NICE update page shows an April 2026 change; the Sept claim is unconfirmed
+#   - "NICE CG109 recommendation 1.1.4.2" -> section number unconfirmed
