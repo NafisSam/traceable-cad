@@ -1,9 +1,13 @@
 # Conditional plan library. A step is emitted ONLY if `indication` is true for this patient (or a safety rule forces it).
 # order: 1 immediate safety -> 2 urgent exclusion -> 3 targeted history/exam -> 4 indicated tests -> 5 follow-up -> 6 education/safety-net
 # Branches are IF/THEN for the clinician (rendered, not evaluated). v0.2: fa + en text; ai_draft items await review.
+# v0.3: `mandatory: true` ONLY where a fetched claim says the step must be done for this presentation
+# (`mandatory_source`, validated). Every other step is conditional on its indication.
 plan_steps:
   - id: P_TLOC_INITIAL
     order: 1
+    mandatory: true
+    mandatory_source: S_NICE_CG109/C4      # "Record a 12-lead electrocardiogram (ECG) using automated interpretation."
     do:
       en: "Treat as transient loss of consciousness until proven otherwise: event account from patient and witnesses (posture, prodrome, movements, tongue-biting, injury, recovery), and a 12-lead ECG."
       fa: "تا اثبات خلاف، به‌عنوان از دست دادن گذرای هوشیاری برخورد شود: شرح واقعه از بیمار و شاهدان (وضعیت بدن، علائم پیش‌درآمد، حرکات، گازگرفتن زبان، آسیب، بهبود) و نوار قلب ۱۲ لید."
@@ -21,6 +25,8 @@ plan_steps:
 
   - id: P_MIN_INVESTIGATIONS
     order: 2
+    mandatory: true
+    mandatory_source: S_NICE_CG113/C1      # rec 1.3.6: a person presenting with a panic attack should "undergo the minimum investigations ..."
     indication: "H_PANIC_ATTACK_NOCTURNAL in output OR H_PANIC_DISORDER in output"
     do:
       en: "Undergo the minimum investigations necessary to exclude acute physical problems (general medical evaluation for substances and medical conditions)."

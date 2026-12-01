@@ -12,10 +12,10 @@ rules:
 
   - id: R_HYPO_WHIPPLE_01
     when: "F_RELIEF_AFTER_EATING = present AND F_EPISODE_TIMING in [wakes_from_sleep, both]"
-    then: {hypothesis: H_HYPOGLYCEMIA, delta: +2}
-    basis: "guideline + case_series"
+    then: {hypothesis: H_HYPOGLYCEMIA, delta: +1}
+    basis: "guideline + case_series; v0.3 physician decision: +1 not +2 (relief after eating is non-specific; Whipple needs measured glucose)"
     source: [S_CRYER_2009/C1, S_DIZON_1999/C1]
-    review: {status: draft, by: null, date: null}
+    review: {status: draft, by: physician (de-anchoring decision), date: "2026-12-01", note: "delta lowered from +2 to +1"}
 
   - id: R_PANIC_DISORDER_BLOCK_01
     when: "F_DURATION_DAYS < 30"

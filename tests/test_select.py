@@ -92,3 +92,37 @@ def test_one_line_statement_gets_a_core_question(make_kb, base_kb_data, cfg):
     run = run_session(kb, cfg, MockExtractor(kb), "something unrelated", ScriptedAnswers({}, default="no"),
                       lang="en")
     assert len(run.steps) >= 1 and run.steps[0].selection["phase"] in ("safety", "core")
+
+
+def test_coverage_first_prefers_untested_must_not_miss():
+    from cad.config import load_config
+    from cad.kb import load_kb
+    from conftest import ROOT
+    kb = load_kb(ROOT / "kb")
+    v = "من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و دلهره داشتم، ولی بیهوش نشدم."
+    run = run_session(kb, load_config(), MockExtractor(kb), v, ScriptedAnswers({}, "نمی‌دونم"), lang="fa",
+                      intake={"age": 30, "sex": "female"})
+    disc = [s for s in run.steps if s.selection["phase"] == "discriminating"]
+    assert disc and "coverage-first" in disc[0].selection["phase_reason"]
+    # the first two discriminating questions test two different must-not-miss hypotheses
+    from cad.select import action_groups
+    g = action_groups(kb)
+    assert g[disc[0].action_id] != g[disc[1].action_id]
+
+
+def test_history_only_cap_is_traced(make_kb, base_kb_data, cfg):
+    from cad.engine import Engine
+    from cad.state import FindingStore, Observation
+    base_kb_data["rules"]["rules"][0]["then"]["delta"] = 2
+    base_kb_data["rules"]["rules"][1]["when"] = "F_T1 = present"
+    base_kb_data["_draft_machine_conditions"]["applies_when"]["S_TSCOPE"] = {"expr": "TRUE"}
+    kb = make_kb(base_kb_data)
+    s = FindingStore()
+    s.update(Observation("F_T1", "present", span="alpha sign"))
+    res = Engine(kb).run(s)                       # score 3 from one history finding -> capped at +1
+    assert res.score["H_T1"] == 3 and res.priority["H_T1"] == 1
+    assert "capped at +1" in res.caps["H_T1"] and any("capped" in n for n in res.gate_chains["H_T1"].notes)
+    s.update(Observation("F_T2", "present", span="beta sign", origin="exam"))
+    base_kb_data["rules"]["rules"][1]["when"] = "F_T2 = present"
+    kb = make_kb(base_kb_data)
+    assert Engine(kb).run(s).priority["H_T1"] == 2   # objective (exam) evidence lifts the cap

@@ -136,3 +136,28 @@ def test_new_items_are_marked_ai_draft():
     data = yaml.safe_load((ROOT / "kb" / "hypotheses.yaml").read_text(encoding="utf-8"))
     for h in data["hypotheses"]:
         assert (h.get("review") or {}).get("status") == "ai_draft", h["id"]
+
+
+def test_mandatory_only_with_fetched_claim_and_restraint_sections():
+    mand = {p.id for p in KB.plan_steps.values() if p.mandatory}
+    assert mand == {"P_TLOC_INITIAL", "P_MIN_INVESTIGATIONS"}
+    for pid in mand:
+        _, c = KB.citation(KB.plan_steps[pid].mandatory_source)
+        assert c.quote and not c.quote.startswith("PLACEHOLDER")
+    cfg = load_config()
+    run = run_session(KB, cfg, MockExtractor(KB), "نصف شب از خواب پریدم", ScriptedAnswers({}, "نمی‌دونم"),
+                      lang="fa", intake={"age": 30, "sex": "female"})
+    ctx = build_context(KB, run, cfg, "mock", None)
+    in_ddx = {d["line"].id for d in ctx["ddx"]}
+    assert {c["hypothesis"] for c in ctx["considered"]} == set(KB.hypotheses) - in_ddx
+    assert all(c["why"] for c in ctx["considered"])
+    assert any(n["id"] == "P_OSA_TESTING" and "H_OSA" in n["why"] for n in ctx["not_indicated"])
+
+
+def test_scope_false_line_is_not_triggered_not_dropped():
+    cfg = load_config()
+    run = run_session(KB, cfg, MockExtractor(KB), "نصف شب از خواب پریدم، حس غش داشتم ولی بیهوش نشدم",
+                      ScriptedAnswers({}, "نمی‌دونم"), lang="fa", intake={"age": 30, "sex": "female"})
+    ctx = build_context(KB, run, cfg, "mock", None)
+    assert "SN_LOC" in {l.id for l in ctx["not_triggered"]}
+    assert "SN_LOC" not in {l.id for l in ctx["dropped"]}

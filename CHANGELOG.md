@@ -98,3 +98,22 @@
   PLACEHOLDERS.md was rewritten for v0.2. `REVIEW_QUEUE.md` has 177 rows. CI also runs `kb_tools.py check` and a short-statement run.
 - **Not done:** the real-key runs (approved by the owner) could not be made, because there is no `.env` with an API key in the worktree or the
   main checkout. Commands for the owner are in the final summary.
+
+## v0.3 — Physician review changes
+1. **Default case:** the statement now says «ولی بیهوش نشدم» (in config.yaml and official_case.yaml). F_ACTUAL_LOC is read as absent
+   from the statement, so A_H_ACTUAL_LOC is no longer asked; a test checks this. Its scripted answer was removed.
+2. **De-anchoring** (basis: physician_opinion + S_CRYER_2009/C1):
+   - A hypothesis reaches +2 only with exam/lab evidence or ≥2 independent history findings from different rules. Otherwise it is capped
+     at +1, and the cap shows in the trace and report.
+   - R_HYPO_WHIPPLE_01 is now +1.
+   - Coverage-first in the discriminating phase: an untested gated must-not-miss/high-urgency hypothesis comes first,
+     and the reason is recorded in the selection.
+3. **"Considered, not prioritised":** every KB hypothesis outside the DDx, with a traced reason: gate not met (which finding is unknown,
+   or which answer refuted it), blocked, or out of scope. The DDx itself stays gated-only.
+4. **Mandatory steps:** a plan step is `mandatory: true` only with a fetched `mandatory_source`, which is validated: P_MIN_INVESTIGATIONS
+   (NICE CG113 1.3.6) and P_TLOC_INITIAL (NICE CG109 1.1.2.2). A new section, "Not indicated now (and why)", lists the steps and labs that did not fire and their unmet indications.
+5. **Labs:** a reference range typed with the value ("(12-16)", "ref 12-16", "reference range: 12 to 16") is used first, then labs.yaml,
+   otherwise the result is indeterminate.
+6. **Audit:** a line whose only problem is a false source scope (e.g. SN_LOC when LOC is absent) is "not triggered", not "dropped".
+7. **REVIEW_QUEUE.md** is sorted by impact (tier 1 official-case output = 36, tier 2 used by a rule/plan = 115, tier 3 = 26) and has a ✓ column.
+- Tests: 123 passing.

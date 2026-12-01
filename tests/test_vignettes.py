@@ -86,11 +86,34 @@ def test_loc_uncertain_vignette_activates_tloc_pathway():
     assert "P_TLOC_INITIAL" in {l.id for l in r.evaluation.plan}
 
 
-def test_official_case_discovers_loc_and_eating():
-    _, r = run("official_case")
+def test_official_case_states_no_loc_and_discovers_eating():
+    v, r = run("official_case")
+    assert "A_H_ACTUAL_LOC" not in v["answers"]
     asked = [s.action_id for s in r.steps]
-    assert "A_H_ACTUAL_LOC" in asked and "A_H_RELIEF_EATING" in asked
-    assert r.store.state("F_ACTUAL_LOC") == "absent" and r.store.state("F_RELIEF_AFTER_EATING") == "present"
+    # «ولی بیهوش نشدم» in the statement -> F_ACTUAL_LOC absent from the statement -> LOC question never asked
+    ob = r.store.get("F_ACTUAL_LOC")
+    assert ob.state == "absent" and ob.origin == "statement"
+    assert "A_H_ACTUAL_LOC" not in asked
+    assert "A_H_RELIEF_EATING" in asked and r.store.state("F_RELIEF_AFTER_EATING") == "present"
+    # history only (no exam/lab): nothing above +1 unless two independent history rules support it
+    assert all(p <= 1 for p in r.evaluation.engine.priority.values())
+
+
+def test_loc_question_not_eligible_when_loc_already_absent():
+    from cad.select import is_eligible
+    from cad.pipeline import evaluate
+    from cad.state import FindingStore, Observation
+    s = FindingStore()
+    s.update(Observation("F_PRESYNCOPE", "present", span="x"))
+    a = KB.actions["A_H_ACTUAL_LOC"]
+    assert is_eligible(KB, a, evaluate(KB, s))[0]
+    s.update(Observation("F_ACTUAL_LOC", "absent", span="بیهوش نشدم"))
+    assert not is_eligible(KB, a, evaluate(KB, s))[0]
+
+
+def test_default_case_statement_says_no_loc():
+    assert "ولی بیهوش نشدم" in CFG["default_case"]["statement"]
+    assert "ولی بیهوش نشدم" in load("official_case")["statement"]
 
 
 def test_noisy_lab_value_without_unit_is_never_interpreted():

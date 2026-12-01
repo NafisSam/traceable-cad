@@ -231,6 +231,9 @@ class PlanStep(_M):
     must_not: Optional[Text] = None
     source: Union[str, list[str], None] = None
     status: Optional[str] = None
+    mandatory: bool = False                 # only when a fetched claim says it must be done for this presentation
+    mandatory_source: Optional[str] = None
+    review: Optional[dict[str, Any]] = None
 
     @property
     def sources(self) -> list[str]:
@@ -701,6 +704,15 @@ def _validate(kb: KB, errors: list[str], warnings: list[str]):
                 _check_ref(kb, b.source, f"plan {p.id} branch", errors, warnings, need_claim=True)
         if p.placeholder:
             warnings.append(f"plan step {p.id}: PLACEHOLDER stub")
+        if p.mandatory:
+            if not p.mandatory_source or "/" not in p.mandatory_source:
+                errors.append(f"plan {p.id}: mandatory requires `mandatory_source` (a fetched claim saying it must be done)")
+            else:
+                _check_ref(kb, p.mandatory_source, f"plan {p.id}.mandatory_source", errors, warnings, need_claim=True)
+                _, claim = kb.citation(p.mandatory_source)
+                q = (claim.quote or "").strip() if claim is not None else ""
+                if claim is not None and (not q or q.startswith("PLACEHOLDER")):
+                    errors.append(f"plan {p.id}: mandatory_source {p.mandatory_source} has no fetched verbatim quote")
 
     for s in kb.safety_net.values():
         if s.source:

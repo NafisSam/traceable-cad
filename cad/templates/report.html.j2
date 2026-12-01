@@ -58,6 +58,7 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <div class="card">
   <div><span class="prio">{{ "%+d"|format(h.priority) }}</span> <b>{{ h.display|tr(lang) }}</b> <code>{{ d.line.id }}</code>
    · {{ L.urgency }}: {{ h.urgency }} · {{ L.tier }}: {{ h.base_tier }}</div>
+  {% if h.priority_cap %}<div class="warn">{{ L.cap }}: {{ h.priority_cap }}</div>{% endif %}
   {{ T.trace(d.line, L) }}
   <div><b>{{ L.for }}:</b>{% if not d['for'] %} <span class="muted">{{ L.none }}</span>{% endif %}</div>
   <ul>{% for e in d['for'] %}<li><code>{{ e.data.rule }}</code> {{ "%+d"|format(e.data.delta) }} <span class="muted">({{ e.data.basis }})</span>{{ T.trace(e, L) }}</li>{% endfor %}</ul>
@@ -74,7 +75,9 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <h2>{{ L.plan }}</h2>
 {% for p in plan %}
 <div class="card">
-  <div><span class="tag">{{ p.data.order }}</span> <code>{{ p.id }}</code> {{ p.data.do|tr(lang) }}</div>
+  <div><span class="tag">{{ p.data.order }}</span> <code>{{ p.id }}</code>
+   {% if p.data.mandatory %}<span class="tag bad">{{ L.mandatory }}</span> <code>{{ p.data.mandatory_source }}</code>{% else %}<span class="tag">{{ L.conditional }}: <code>{{ p.data.indication or 'forced by safety rule' }}</code></span>{% endif %}
+   {{ p.data.do|tr(lang) }}</div>
   {% for b in p.data.branches %}<div>↳ <b>{{ L['if'] }}</b> {{ b['if']|tr(lang) }} <b>{{ L.then }}</b> {{ b.then|tr(lang) }}{% if b.source %} <code>{{ b.source }}</code>{% endif %}</div>{% endfor %}
   {% if p.data.must_not %}<div class="bad"><b>{{ L.must_not }}:</b> {{ p.data.must_not|tr(lang) }}</div>{% endif %}
   {{ T.trace(p, L) }}
@@ -115,6 +118,23 @@ ul { margin: 4px 0; padding-inline-start: 20px; }
 <div><b>{{ L.rejected_obs }}:</b> {% for r in ledger.rejected_obs %}<code>{{ r.finding }}</code>={{ r.state }} ({{ r.reason }}) {% else %}{{ L.none }}{% endfor %}</div>
 {% if ledger.indeterminate_labs %}<div><b>labs indeterminate:</b> {% for l in ledger.indeterminate_labs %}<code>{{ l.lab_id }}</code> «{{ l.raw }}» {{ l.reason }} {% endfor %}</div>{% endif %}
 </div>
+
+<h2>{{ L.considered }}</h2>
+{% for c in considered %}<div class="card"><b>{{ c.display|tr(lang) }}</b> <code>{{ c.hypothesis }}</code> <span class="tag">{{ c.status }}</span>
+ <div class="muted">{{ c.why }}</div>
+ <details class="trace"><summary>{{ L.trace }}</summary><div>gate: <code>{{ c.gate }}</code> · in scope via <code>{{ c.differential_source }}</code></div>
+ {% if c.explanation %}<ul>{% for r in c.explanation.refuted %}<li>{{ r.finding }} = {{ r.state }} ← «{{ r.span }}» <span class="muted">[{{ r.q or r.origin }} {{ r.action_id or '' }}]</span></li>{% endfor %}
+ {% for u in c.explanation.unknown %}<li class="muted">{{ u }} = unknown</li>{% endfor %}</ul>{% endif %}</details></div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.not_indicated }}</h2>
+{% for n in not_indicated %}<div class="card"><span class="tag">{{ n.kind }}</span> <code>{{ n.id }}</code> {{ n.do|tr(lang) }}
+ <div class="muted">{{ n.why }}{% if n.indication %} — <code>{{ n.indication }}</code>{% endif %}</div></div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
+
+<h2>{{ L.not_triggered }} ({{ not_triggered|length }})</h2>
+{% for l in not_triggered %}<div class="card muted"><code>{{ l.kind }}</code> <code>{{ l.id }}</code> — {{ l.drop_reasons|join('; ') }}</div>
+{% else %}<div class="muted">{{ L.none }}</div>{% endfor %}
 
 <h2>{{ L.dropped }} ({{ dropped|length }})</h2>
 {% for l in dropped %}

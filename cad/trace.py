@@ -107,7 +107,8 @@ class OutputLine:
     parent: Optional[str] = None
     kept: bool = True
     drop_reasons: list[str] = field(default_factory=list)
+    not_triggered: bool = False
 
     def to_dict(self) -> dict:
         return {"kind": self.kind, "id": self.id, "parent": self.parent, "data": self.data, "kept": self.kept,
-                "drop_reasons": self.drop_reasons, "chains": [c.to_dict() for c in self.chains]}
+                "drop_reasons": self.drop_reasons, "not_triggered": self.not_triggered, "chains": [c.to_dict() for c in self.chains]}

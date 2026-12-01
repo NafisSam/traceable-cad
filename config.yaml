@@ -6,7 +6,7 @@ max_actions: 5
 # Default case for the web UI (README "Sample case"). Shown as a pinned "Case" banner; the UI never answers
 # questions itself — every answer is typed by the human playing the patient.
 default_case:
-  statement: "من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و سرم گیج میرفت و دلهره یه اتفاق بدی رو داشتم."
+  statement: "من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و سرم گیج میرفت و دلهره یه اتفاق بدی رو داشتم، ولی بیهوش نشدم."
   age: 30
   sex: female
   lang: fa
