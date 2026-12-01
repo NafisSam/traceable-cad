@@ -158,6 +158,29 @@ def score_actions(kb: KB, engine: Engine, store: FindingStore, asked: set[str], 
     return out
 
 
+HIGH_URGENCY = {"emergency", "high", "urgent"}
+
+
+def base_eval(kb, engine, store, base):
+    return base or evaluate(kb, store, engine)
+
+
+def coverage_rank(kb: KB, c: "Candidate", group: dict, asked_per_group: dict, base: Evaluation) -> tuple[int, str]:
+    """Coverage-first (physician decision, v0.3) inside the discriminating phase:
+    0 = tests a gated must-not-miss / high-urgency hypothesis not yet tested
+    1 = tests another gated hypothesis not yet tested
+    2 = everything else (a 2nd action on an already-tested hypothesis, or screening a non-gated one)."""
+    if c.phase != "discriminating":
+        return 0, ""
+    hid = group.get(c.action_id)
+    if not hid or hid not in base.engine.gated or asked_per_group.get(hid, 0) > 0:
+        return 2, ""
+    h = kb.hypotheses[hid]
+    if (h.urgency or "") in HIGH_URGENCY or h.base_tier == "must_not_miss":
+        return 0, f"coverage-first: tests gated must-not-miss/high-urgency {hid}, not yet tested"
+    return 1, f"coverage-first: tests gated {hid}, not yet tested"
+
+
 def action_groups(kb: KB) -> dict[str, str]:
     """action id -> hypothesis group in kb/approach.yaml (discriminating phase)."""
     out = {}
@@ -209,9 +232,12 @@ def select(kb: KB, engine: Engine, store: FindingStore, asked: set[str], n_used:
         g = group.get(aid)
         if g:
             asked_per_group[g] = asked_per_group.get(g, 0) + 1
-    # algorithm order: actionable first, then lowest phase, then utility, then the least-screened hypothesis group
-    ranked = sorted(eligible, key=lambda c: (not _actionable(c), pidx.get(c.phase, 9), -c.A, -c.U,
-                                             asked_per_group.get(group.get(c.action_id, ""), 0),
+    base_ev = base_eval(kb, engine, store, base)
+    cov = {c.action_id: coverage_rank(kb, c, group, asked_per_group, base_ev) for c in eligible}
+    # algorithm order: actionable first, then lowest phase, then coverage (discriminating phase only), then utility,
+    # then the least-screened hypothesis group
+    ranked = sorted(eligible, key=lambda c: (not _actionable(c), pidx.get(c.phase, 9), cov[c.action_id][0], -c.A,
+                                             -c.U, asked_per_group.get(group.get(c.action_id, ""), 0),
                                              order[c.action_id]))
     phases = phase_status(cands)
     if n_used >= max_actions:
@@ -227,10 +253,11 @@ def select(kb: KB, engine: Engine, store: FindingStore, asked: set[str], n_used:
                          f"safety advice (phases: {_phase_summary(phases)})", cands, phases=phases)
     chosen = ranked[0]
     earlier = ", ".join(f"{p}={phases[p]['status']}" for p in PHASES[:pidx[chosen.phase]])
+    cov_reason = cov[chosen.action_id][1]
     phase_reason = (f"phase '{chosen.phase}' is the lowest open phase"
                     + (f" (earlier phases: {earlier})" if earlier else "")
                     + ("; chosen because always_ask" if chosen.always_ask and chosen.A == 0
-                       else "; ranked by U inside the phase"))
+                       else (f"; {cov_reason}" if cov_reason else "") + "; ranked by U inside the phase"))
     rejected = []
     for c in ranked[1:3]:
         c = Candidate(**{**c.__dict__})
@@ -238,6 +265,8 @@ def select(kb: KB, engine: Engine, store: FindingStore, asked: set[str], n_used:
             why = "cannot change the decision (A=0); "
         elif c.phase != chosen.phase:
             why = f"later phase ({c.phase}); "
+        elif cov[c.action_id][0] > cov[chosen.action_id][0]:
+            why = "coverage-first: the chosen action tests a not-yet-tested gated hypothesis; "
         else:
             why = "lower utility in the same phase; "
         c.reason = why + c.reason

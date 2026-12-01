@@ -134,6 +134,12 @@ pre { white-space:pre-wrap; background:var(--code); padding:8px; border-radius:6
     <div id="res-sn"></div>
     <h2>Unexplained findings — needs clinician review</h2>
     <div id="res-unexplained"></div>
+    <h2>Considered, not prioritised</h2>
+    <div id="res-considered"></div>
+    <h2>Not indicated now (and why)</h2>
+    <div id="res-notind"></div>
+    <h2>Not triggered (source scope does not cover this patient)</h2>
+    <div id="res-nt"></div>
     <h2>Lines dropped by the audit gate</h2>
     <div id="res-dropped"></div>
     <h2>Uncertainty ledger</h2>
@@ -343,12 +349,14 @@ function renderResult(res) {
                + d.against.map(x => `<div class="bad">− <code>${esc(x.data.rule)}</code> ${x.data.delta}${trace(x)}</div>`).join("");
       const prove = (h.prove || []).map(p => `<div>${esc(tx(p.how))} ${srcLink(p.source)}</div>`).join("");
       const ro = (h.rule_out_items || []).length ? h.rule_out_items.map(p => `<div>${esc(tx(p.how))} ${srcLink(p.source)}</div>`).join("") : esc(tx(h.rule_out));
-      return `<tr><td class="prio">${h.priority > 0 ? "+" : ""}${h.priority}</td><td><b>${esc(tx(h.display))}</b> <code>${esc(d.line.id)}</code>${draftBadge(d.line)}${trace(d.line)}</td>
+      return `<tr><td class="prio">${h.priority > 0 ? "+" : ""}${h.priority}</td><td><b>${esc(tx(h.display))}</b> <code>${esc(d.line.id)}</code>${draftBadge(d.line)}${h.priority_cap ? `<div class="warn">${esc(h.priority_cap)}</div>` : ""}${trace(d.line)}</td>
         <td>${esc(h.urgency)}</td><td>${fa || '<span class="muted">—</span>'}</td><td>${prove}</td><td>${ro}<div class="muted">${esc(tx(h.rule_out_limits))}</div></td></tr>`;
     }).join("") + "</tbody></table>" : '<div class="muted">none</div>';
   $("res-plan").innerHTML = res.plan.length ? res.plan.map(p => {
     const d = p.data;
-    return `<div class="card"><span class="tag">${esc(d.order)}</span> <code>${esc(p.id)}</code> ${esc(tx(d.do))}${draftBadge(p)}`
+    const mand = d.mandatory ? ` <span class="tag" style="color:var(--bad);border-color:var(--bad)">MANDATORY</span> ${srcLink(d.mandatory_source)}`
+                             : ` <span class="tag">conditional: <code>${esc(d.indication || "forced by safety rule")}</code></span>`;
+    return `<div class="card"><span class="tag">${esc(d.order)}</span> <code>${esc(p.id)}</code>${mand} ${esc(tx(d.do))}${draftBadge(p)}`
       + (d.branches || []).map(b => `<div style="margin-inline-start:16px">↳ <b>IF</b> ${esc(tx(b["if"]))} <b>THEN</b> ${esc(tx(b.then))} ${srcLink(b.source)}</div>`).join("")
       + (d.must_not ? `<div class="bad"><b>Must not:</b> ${esc(tx(d.must_not))}</div>` : "") + trace(p) + "</div>";
   }).join("") : '<div class="muted">none</div>';
@@ -359,6 +367,15 @@ function renderResult(res) {
     : '<div class="muted">none</div>';
   $("res-dropped").innerHTML = res.dropped.length ? res.dropped.map(l =>
     `<div class="card"><code>${esc(l.kind)}</code> <code>${esc(l.id)}</code><ul>${l.drop_reasons.map(x => `<li class="bad">${esc(x)}</li>`).join("")}</ul>${trace(l)}</div>`).join("") : '<div class="muted">none</div>';
+  $("res-considered").innerHTML = (res.considered || []).length ? res.considered.map(c =>
+    `<div class="card"><b>${esc(tx(c.display))}</b> <code>${esc(c.hypothesis)}</code> <span class="tag">${esc(c.status)}</span>
+     <div class="muted">${esc(c.why)}</div><details><summary>Trace</summary><div>gate: <code>${esc(c.gate)}</code> · in scope via ${srcLink(c.differential_source)}</div>
+     ${c.explanation ? "<ul>" + c.explanation.refuted.map(r => `<li>${esc(r.finding)} = ${esc(r.state)} ← «${esc(r.span)}» <span class="muted">[${esc(r.q || r.origin)} ${esc(r.action_id || "")}]</span></li>`).join("")
+       + c.explanation.unknown.map(u => `<li class="muted">${esc(u)} = unknown</li>`).join("") + "</ul>" : ""}</details></div>`).join("") : '<div class="muted">none</div>';
+  $("res-notind").innerHTML = (res.not_indicated || []).length ? res.not_indicated.map(n =>
+    `<div class="card"><span class="tag">${esc(n.kind)}</span> <code>${esc(n.id)}</code> ${esc(tx(n.do))}<div class="muted">${esc(n.why)}${n.indication ? ` — <code>${esc(n.indication)}</code>` : ""}</div></div>`).join("") : '<div class="muted">none</div>';
+  $("res-nt").innerHTML = (res.not_triggered || []).length ? res.not_triggered.map(l =>
+    `<div class="card muted"><code>${esc(l.kind)}</code> <code>${esc(l.id)}</code> — ${esc(l.drop_reasons.join("; "))}</div>`).join("") : '<div class="muted">none</div>';
   const L = res.ledger;
   const li = (arr, f) => arr && arr.length ? "<ul>" + arr.map(f).join("") + "</ul>" : ' <span class="muted">none</span>';
   $("res-ledger").innerHTML = `<div class="card">

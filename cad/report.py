@@ -11,7 +11,8 @@ from typing import Optional
 from jinja2 import Environment, FileSystemLoader
 
 from . import __version__
-from .audit import audit
+from .audit import audit, not_triggered
+from .restraint import considered_not_prioritised, not_indicated
 from .engine import Engine
 from .i18n import LABELS, tr
 from .kb import KB
@@ -111,6 +112,9 @@ def build_context(kb: KB, run: RunData, cfg: dict, model_id: str, usage: Optiona
         cfs.append({"idx": st.idx, "action_id": st.action_id, "question": st.question, "answer": st.answer,
                     "items": counterfactuals(kb, engine, run.store, kb.actions[st.action_id], ev)})
     kept_ids = {(l.kind, l.id) for l in kept}
+    nt = not_triggered(ev.all_lines())
+    nt_ids = {(l.kind, l.id) for l in nt}
+    dropped_ids = {(l.kind, l.id) for l in dropped}
     ddx = []
     for line in ev.ddx:
         if line.kind != "ddx" or ("ddx", line.id) not in kept_ids:
@@ -134,7 +138,7 @@ def build_context(kb: KB, run: RunData, cfg: dict, model_id: str, usage: Optiona
         "usage": usage or {"calls": 0, "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0},
         "cost_cap_usd": cfg.get("cost_cap_usd"),
         "max_total_tokens": cfg.get("max_total_tokens"),
-        "lines_kept": len(kept), "lines_dropped": len(dropped),
+        "lines_kept": len(kept), "lines_dropped": len(dropped), "lines_not_triggered": len(nt),
     }
     return {
         "L": LABELS[run.lang], "lang": run.lang, "run": run, "kb": kb,
@@ -146,6 +150,9 @@ def build_context(kb: KB, run: RunData, cfg: dict, model_id: str, usage: Optiona
         "ledger": build_ledger(kb, run, dropped),
         "counterfactuals": cfs,
         "unexplained": unexplained_findings(kb, run, kept),
+        "considered": considered_not_prioritised(kb, ev, kept_ids, nt_ids, dropped_ids),
+        "not_indicated": not_indicated(kb, ev),
+        "not_triggered": nt,
         "manifest": manifest,
         "final_selection": run.final_selection.to_dict() if run.final_selection else None,
     }

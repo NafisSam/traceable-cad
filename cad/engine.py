@@ -24,6 +24,29 @@ def is_ai_draft(item) -> bool:
     return isinstance(rv, dict) and rv.get("status") == "ai_draft"
 
 
+# De-anchoring (physician decision; basis: physician_opinion + S_CRYER_2009/C1): a hypothesis reaches +2 only with
+# objective evidence (exam/lab) or >=2 independent supporting history findings from different rules; else +1.
+OBJECTIVE_ORIGINS = {"exam", "lab"}
+CAP_BASIS = "physician_opinion + S_CRYER_2009/C1 (history alone does not establish e.g. hypoglycemia; Whipple needs a measured glucose)"
+
+
+def _support_findings(c) -> set[str]:
+    return {e.finding_id for e in c.chain.all_evidence() if not e.finding_id.startswith("D_")}
+
+
+def priority_cap(contribs) -> tuple[int, str]:
+    """-> (max allowed priority, reason). Only positive contributions count as support."""
+    pos = [c for c in contribs if c.delta > 0]
+    if any(e.origin in OBJECTIVE_ORIGINS for c in pos for e in c.chain.all_evidence()):
+        return 2, "objective evidence (exam/lab) present"
+    for i, a in enumerate(pos):
+        for b in pos[i + 1:]:
+            if a.rule_id != b.rule_id and any(fa != fb for fa in _support_findings(a) for fb in _support_findings(b)):
+                return 2, f"independent history support from {a.rule_id} and {b.rule_id}"
+    return 1, ("history-only cap: +2 needs objective (exam/lab) evidence or >=2 independent supporting history "
+               "findings from different rules")
+
+
 GATE_CITATION_NOTE = "gate citation = hypothesis' first `prove` claim (DRAFT per plan Q4 — physician to confirm)"
 
 
@@ -140,6 +163,7 @@ class EngineResult:
     output: list[str] = field(default_factory=list)
     score: dict[str, int] = field(default_factory=dict)
     priority: dict[str, int] = field(default_factory=dict)
+    caps: dict[str, str] = field(default_factory=dict)          # hypothesis -> why its priority was capped
     ctx: Optional[Ctx] = None
 
 
@@ -270,7 +294,13 @@ class Engine:
             s = sum(c.delta for c in res.contributions.get(hid, []))
             res.score[hid] = s
             if hid in res.output:
-                res.priority[hid] = max(-2, min(2, s))
+                p = max(-2, min(2, s))
+                cap, why = priority_cap(res.contributions.get(hid, []))
+                if p > cap:
+                    res.caps[hid] = f"score {s:+d} capped at {cap:+d}: {why} [basis: {CAP_BASIS}]"
+                    res.gate_chains[hid].notes.append(res.caps[hid])
+                    p = cap
+                res.priority[hid] = p
         return res
 
     def ddx_order(self, res: EngineResult) -> list[str]:

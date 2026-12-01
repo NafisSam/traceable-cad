@@ -36,7 +36,7 @@ BASE = {
     ]},
     "rules": {"rules": [
         {"id": "R_T1", "when": "F_T1 = present", "then": {"hypothesis": "H_T1", "delta": 1}, "source": "S_T1/C1"},
-        {"id": "R_TSCOPED", "when": "F_T1 = present", "then": {"hypothesis": "H_T1", "delta": 1},
+        {"id": "R_TSCOPED", "when": "F_T1 = present OR F_T2 = present", "then": {"hypothesis": "H_T1", "delta": 1},
          "source": "S_TSCOPE/C1"},
     ]},
     "plan": {"plan_steps": [

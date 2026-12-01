@@ -19,6 +19,8 @@
 -- {{ L.ddx }} --
 {% for d in ddx %}{% set h = d.line.data %}
  [{{ "%+d"|format(h.priority) }}] {{ h.display|tr(lang) }} ({{ d.line.id }}; {{ L.urgency }}: {{ h.urgency }}; {{ L.tier }}: {{ h.base_tier }})
+{% if h.priority_cap %}     {{ L.cap }}: {{ h.priority_cap }}
+{% endif %}
      {{ L.trace }}: {{ tline(d.line) }}
 {% for e in d['for'] %}
      + {{ e.data.rule }} {{ "%+d"|format(e.data.delta) }}: {{ tline(e) }}
@@ -32,7 +34,7 @@
 
 -- {{ L.plan }} --
 {% for p in plan %}
- {{ p.data.order }}. [{{ p.id }}] {{ p.data.do|tr(lang) }}
+ {{ p.data.order }}. [{{ p.id }}] {% if p.data.mandatory %}[{{ L.mandatory }}: {{ p.data.mandatory_source }}] {% else %}[{{ L.conditional }}: {{ p.data.indication or 'forced by safety rule' }}] {% endif %}{{ p.data.do|tr(lang) }}
 {% for b in p.data.branches %}
       {{ L['if'] }} {{ b['if']|tr(lang) }} → {{ b.then|tr(lang) }}
 {% endfor %}
@@ -49,6 +51,25 @@
      {{ L.trace }}: {{ tline(s) }}
 {% else %}
  ({{ L.none }})
+{% endfor %}
+
+-- {{ L.considered }} --
+{% for c in considered %}
+ ~ {{ c.display|tr(lang) }} ({{ c.hypothesis }}): {{ c.why }}
+{% else %}
+ ({{ L.none }})
+{% endfor %}
+
+-- {{ L.not_indicated }} --
+{% for n in not_indicated %}
+ - [{{ n.kind }} {{ n.id }}] {{ n.do|tr(lang) }} — {{ n.why }}
+{% else %}
+ ({{ L.none }})
+{% endfor %}
+
+-- {{ L.not_triggered }}: {{ not_triggered|length }} --
+{% for l in not_triggered %}
+ · {{ l.kind }} {{ l.id }}: {{ l.drop_reasons|join('; ') }}
 {% endfor %}
 
 -- {{ L.dropped }}: {{ dropped|length }} --

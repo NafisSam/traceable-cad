@@ -40,7 +40,8 @@ def build_plan(kb: KB, engine: Engine, res: EngineResult, store: FindingStore) -
                     for b in step.branches]
         line = OutputLine(kind="plan", id=pid, chains=chains, data={
             "order": step.order, "do": step.do, "branches": branches, "must_not": step.must_not,
-            "placeholder": step.placeholder})
+            "placeholder": step.placeholder, "mandatory": step.mandatory, "mandatory_source": step.mandatory_source,
+            "indication": step.indication})
         lines.append((step.order, i, line))
     return [l for _, _, l in sorted(lines, key=lambda t: (t[0], t[1]))]
 

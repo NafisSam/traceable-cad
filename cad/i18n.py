@@ -48,7 +48,9 @@ LABELS = {
         "kb_warnings": "KB warnings / PLACEHOLDERs", "rejected_obs": "Rejected observations",
         "would_fire": "would fire", "would_not_fire": "would not fire", "if_answer": "If the answer had been",
         "decision_changes": "decision changes", "report_written": "Report written to",
-        "phases": "Phases", "applicability_unknown": "Applicability unknown (missing demographic) — line kept, flagged",
+        "phases": "Phases", "considered": "Considered, not prioritised", "not_indicated": "Not indicated now (and why)",
+        "not_triggered": "Not triggered (source scope does not cover this patient)", "mandatory": "MANDATORY",
+        "conditional": "conditional on", "cap": "priority cap", "applicability_unknown": "Applicability unknown (missing demographic) — line kept, flagged",
         "unexplained": "Unexplained findings — needs clinician review", "ai_draft": "AI-drafted, pending physician review",
     },
     "fa": {
@@ -67,7 +69,9 @@ LABELS = {
         "kb_warnings": "هشدارهای پایگاه دانش / PLACEHOLDER", "rejected_obs": "مشاهده‌های ردشده",
         "would_fire": "فعال می‌شد", "would_not_fire": "فعال نمی‌شد", "if_answer": "اگر پاسخ این بود",
         "decision_changes": "تغییر تصمیم", "report_written": "گزارش ذخیره شد در",
-        "phases": "مرحله‌ها", "applicability_unknown": "کاربردپذیری نامعلوم (داده جمعیتی ناقص) — سطر حفظ و علامت‌گذاری شد",
+        "phases": "مرحله‌ها", "considered": "بررسی‌شده، در اولویت نیست", "not_indicated": "فعلاً اندیکاسیون ندارد (و چرا)",
+        "not_triggered": "فعال نشد (دامنه منبع این بیمار را پوشش نمی‌دهد)", "mandatory": "الزامی",
+        "conditional": "مشروط به", "cap": "سقف اولویت", "applicability_unknown": "کاربردپذیری نامعلوم (داده جمعیتی ناقص) — سطر حفظ و علامت‌گذاری شد",
         "unexplained": "یافته‌های توضیح‌داده‌نشده — نیاز به بررسی پزشک", "ai_draft": "پیش‌نویس هوش مصنوعی، در انتظار بازبینی پزشک",
     },
 }

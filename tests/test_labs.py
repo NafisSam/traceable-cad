@@ -36,3 +36,41 @@ def test_persian_digits():
 
 def test_unknown_unit():
     assert interpret(LAB, "15 mg/dL").status == "indeterminate"
+
+
+# ---------------------------------------------------------------- v0.3: reference range typed with the value
+NORANGE = Lab.model_validate({"id": "L_HB", "name": "hemoglobin", "unit": "g/dL", "noise_band": 0.0,
+                              "ref_range": {"low": None, "high": None}})
+
+
+def test_typed_range_in_parentheses_is_used():
+    r = interpret(NORANGE, "Hb 11.2 g/dL (12-16)")
+    assert r.status == "low" and r.ref_source == "typed with the value" and (r.ref_low, r.ref_high) == (12, 16)
+    assert r.value == 11.2
+
+
+def test_typed_range_with_ref_keyword_is_used():
+    assert interpret(NORANGE, "Hb 11.2 g/dL ref 12-16").status == "low"
+    assert interpret(NORANGE, "Hb 13 g/dL reference range: 12 to 16").status == "normal"
+    assert interpret(NORANGE, "Hb ۱۷ g/dL (۱۲–۱۶)").status == "high"          # Persian digits, en dash
+
+
+def test_typed_range_overrides_kb_range():
+    r = interpret(LAB, "15 u/L (16-30)")        # KB range 10-20 would say normal
+    assert r.status == "low" and r.ref_source == "typed with the value"
+
+
+def test_falls_back_to_kb_range_then_indeterminate():
+    r = interpret(LAB, "15 u/L")
+    assert r.status == "normal" and r.ref_source == "labs.yaml"
+    r = interpret(NORANGE, "Hb 11.2 g/dL")
+    assert r.status == "indeterminate" and r.ref_source is None and "never interpreted as normal" in r.reason
+
+
+def test_typed_range_without_unit_is_still_indeterminate():
+    assert interpret(NORANGE, "Hb 11.2 (12-16)").status == "indeterminate"
+
+
+def test_typed_range_converted_with_the_value():
+    r = interpret(LAB, "0.015 k/L (0.016-0.030)")
+    assert r.status == "low" and abs(r.ref_low - 16) < 1e-9
