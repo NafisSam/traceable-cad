@@ -10,5 +10,9 @@ jobs:
           python-version: "3.11"
       - run: pip install -r requirements.txt
       - run: python -m pytest -q
-      - name: Mock end-to-end run
-        run: python -m cad --mock-llm --kb-lenient --answers eval/vignettes/official_case.yaml
+      - name: KB review queue and corpus are up to date
+        run: python scripts/kb_tools.py check
+      - name: Mock end-to-end run (official case)
+        run: python -m cad --mock-llm --answers eval/vignettes/official_case.yaml
+      - name: Mock end-to-end run (short statement, intake flags)
+        run: printf 'x\n' | python -m cad --mock-llm --statement "I wake up at night with dread" --age 30 --sex female --answers eval/vignettes/adversarial_unknown_not_absent.yaml

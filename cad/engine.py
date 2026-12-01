@@ -11,21 +11,49 @@ from dataclasses import dataclass, field
 from typing import Optional
 
 from . import conditions as C
-from .kb import KB
+from .kb import DEMOGRAPHICS, KB
 from .state import FindingStore
 from .trace import Chain, Citation, Evidence
 
 URGENCY_RANK = {"emergency": 0, "high": 1, "urgent": 1, "moderate": 2, "routine": 3}
+AI_DRAFT_NOTE = "review: ai_draft — AI-drafted, pending physician review"
+
+
+def is_ai_draft(item) -> bool:
+    rv = getattr(item, "review", None)
+    return isinstance(rv, dict) and rv.get("status") == "ai_draft"
+
+
 GATE_CITATION_NOTE = "gate citation = hypothesis' first `prove` claim (DRAFT per plan Q4 — physician to confirm)"
+
+
+def review_status(src, claim) -> Optional[str]:
+    """`ai_draft` when the source or claim was drafted by the AI build (pending physician review)."""
+    for item in (claim, src):
+        rv = getattr(item, "review", None) if item is not None else None
+        if isinstance(rv, dict) and rv.get("status"):
+            return rv["status"]
+    return None
 
 
 class Ctx:
     """Condition-evaluation context over a finding store."""
 
-    def __init__(self, kb: KB, store: FindingStore, output: Optional[set[str]] = None):
+    def __init__(self, kb: KB, store: FindingStore, output: Optional[set[str]] = None,
+                 missing_demographic: Optional[bool] = None):
         self.kb, self.store, self.output = kb, store, output
+        # None = normal (a missing demographic never matches). True/False = treat every atom on a missing
+        # demographic as true/false: used only to detect "applicability unknown (missing D_AGE)".
+        self.missing_demographic = missing_demographic
         self._gate_cache: dict[str, bool] = {}
         self._stack: set[str] = set()
+
+    def variant(self, missing_demographic: bool) -> "Ctx":
+        return Ctx(self.kb, self.store, self.output, missing_demographic)
+
+    def missing_demographics(self, ast) -> list[str]:
+        return sorted({a.ident for a in C.iter_atoms(ast)
+                       if a.ident in DEMOGRAPHICS and self.store.get(a.ident) is None})
 
     def gated(self, hid: str) -> bool:
         if hid in self._gate_cache:
@@ -63,6 +91,9 @@ class Ctx:
         return ob.value == v
 
     def atom_value(self, atom: C.Atom) -> bool:
+        if (self.missing_demographic is not None and atom.ident in DEMOGRAPHICS
+                and self.store.get(atom.ident) is None):
+            return self.missing_demographic
         if atom.op == "gated":
             return self.gated(atom.ident)
         if atom.op == "in_output":
@@ -124,21 +155,35 @@ class Engine:
         if src is None:
             return Citation(ref, sid, cid or None, None, None, None, False, "unknown source")
         ap = kb.applicability.get(sid)
-        applicable, note = True, "applies_when holds"
+        applicable, note, unknown = True, "applies_when holds", False
         if ap is None or ap.applies_ast is None:
             applicable, note = False, f"applies_when not machine-readable: {src.applies_when!r} (PLACEHOLDER)"
         else:
             ok, _ = C.evaluate(ap.applies_ast, ctx)
+            missing = ctx.missing_demographics(ap.applies_ast)
+            if not ok and missing and C.evaluate(ap.applies_ast, ctx.variant(True))[0]:
+                # an unknown demographic must never silently drop a line: fire, but flag it
+                ok, unknown = True, True
+                note = f"applicability: unknown (missing {', '.join(missing)}) — applies_when: {ap.applies_text}"
             if not ok:
                 applicable, note = False, f"applies_when false: {ap.applies_text}"
-            elif ap.dnu_ast is not None and C.evaluate(ap.dnu_ast, ctx)[0]:
-                applicable, note = False, f"do_not_use_when true: {ap.dnu_text}"
+            elif ap.dnu_ast is not None:
+                if C.evaluate(ap.dnu_ast, ctx)[0]:
+                    applicable, note, unknown = False, f"do_not_use_when true: {ap.dnu_text}", False
+                elif (ctx.missing_demographics(ap.dnu_ast)
+                      and C.evaluate(ap.dnu_ast, ctx.variant(True))[0]):
+                    unknown = True
+                    note = (f"applicability: unknown (missing {', '.join(ctx.missing_demographics(ap.dnu_ast))})"
+                            f" — do_not_use_when: {ap.dnu_text}")
         if ap is not None and ap.draft and applicable:
             note += " (draft machine expression)"
         status = (claim.status if claim and claim.status else src.status)
         extra = "secondary source — physician to check original" if status == "verified_secondary" else ""
-        return Citation(ref, sid, cid or None, claim.text if claim else None,
-                        (claim.locator if claim else None), status, applicable, note, extra)
+        c = Citation(ref, sid, cid or None, claim.text if claim else None,
+                     (claim.locator if claim else None), status, applicable, note, extra)
+        c.applicability_unknown = unknown
+        c.review_status = review_status(src, claim)
+        return c
 
     def _evidence(self, atoms: list[C.Atom], store: FindingStore) -> list[Evidence]:
         seen, out = set(), []
@@ -170,8 +215,9 @@ class Engine:
             cits = [self.citation(h.prove[0].source, ctx)] if h.prove else []
             res.gate_chains[hid] = Chain(link=f"gate:{hid}", link_kind="gate", condition=h.gate,
                                          evidence=self._evidence(atoms, store), citations=cits,
-                                         notes=[GATE_CITATION_NOTE] if h.prove else
-                                         ["no `prove` claim -> no gate citation (PLACEHOLDER)"])
+                                         notes=([GATE_CITATION_NOTE] if h.prove else
+                                                ["no `prove` claim -> no gate citation (PLACEHOLDER)"])
+                                         + ([AI_DRAFT_NOTE] if is_ai_draft(h) else []))
             res.gated.append(hid)
 
         order = {"safety": 0, "score": 1, "block": 2}
@@ -190,11 +236,17 @@ class Engine:
                     res.events.append({"rule": r.id, "event": "applicability_rejected", "source": c.ref,
                                        "detail": c.applicability_note})
                 continue
+            for c in cits:
+                if c.applicability_unknown:
+                    res.events.append({"rule": r.id, "event": "applicability_unknown", "source": c.ref,
+                                       "detail": c.applicability_note})
             chain = Chain(link=r.id, link_kind="safety" if r.rtype == "safety" else "rule", condition=r.when,
                           evidence=self._evidence(atoms, store), citations=cits,
                           upstream=self._upstream(atoms, res))
             if r.review and r.review.get("status") == "draft":
                 chain.notes.append("rule review status: draft")
+            if is_ai_draft(r):
+                chain.notes.append(AI_DRAFT_NOTE)
             res.fired.append(r.id)
             t = r.rtype
             if t == "safety":

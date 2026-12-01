@@ -1,36 +1,151 @@
 # Candidate scope for "panic-like episodes, especially waking from sleep". PHYSICIAN MUST APPROVE.
 # priority fields are kept SEPARATE: evidence score (computed), urgency (fixed), base_tier (physician).
 # gate: a hypothesis can enter the output only if its gate fires (prevents irrelevant DDx = negative points).
+# v0.2 (BUILD_SPEC v3 Phase 2): every hypothesis is listed as a differential of panic-like / nocturnal episodes by a
+# fetched source (`differential_source`), and has `how_to_rule_out` (each with a source claim).
+# Items with review.status ai_draft were added/changed by the AI build and await physician review.
+# Not added (no fetched source lists them for this presentation): H_ANEMIA, H_PE — see PLACEHOLDERS.md.
 hypotheses:
   - id: H_PANIC_ATTACK_NOCTURNAL
     display: {en: "Nocturnal panic attack", fa: "حمله پانیک شبانه"}
     urgency: routine
     base_tier: leading_candidate
     gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_DREAD = present"
+    differential_source: S_CRASKE_2005/C1
     prove:
-      - {how: "DSM-5-TR attack criteria met (>=4/13, peak within minutes)", source: S_DSM5TR/C1}
-      - {how: "medical/substance mimics excluded by indicated tests", source: S_DSM5TR/C3}
-    rule_out_limits: "Panic attack != panic disorder (needs >=1 month worry/behaviour change, S_DSM5TR/C2)."
-    sources: [S_DSM5TR, S_CRASKE_2005, S_NICE_CG113]
+      - {how: {en: "DSM-5-TR attack criteria met (>=4/13 symptoms, peak within minutes)", fa: "معیارهای حمله DSM-5-TR (حداقل ۴ از ۱۳ علامت، اوج در چند دقیقه)"}, source: S_DSM5TR/C1}
+      - {how: {en: "Medical/substance mimics excluded by indicated tests", fa: "رد علل طبی/مواد با آزمون‌های اندیکه"}, source: S_DSM5TR/C3}
+    how_to_rule_out:
+      - {how: {en: "Another explanation for waking in panic is found on interview, polysomnography or ambulatory sleep recording", fa: "یافتن توضیح دیگر برای بیدارشدن با پانیک در مصاحبه، پلی‌سومنوگرافی یا ثبت سرپایی خواب"}, source: S_CRASKE_2005/C4}
+      - {how: {en: "Symptoms better explained by a general medical condition or by substance use/withdrawal", fa: "توضیح بهتر علائم با یک بیماری طبی یا مصرف/قطع مواد"}, source: S_MSD_PANIC/C3}
+    rule_out_limits: {en: "Panic attack != panic disorder (needs >=1 month worry/behaviour change, S_DSM5TR/C2).", fa: "حمله پانیک با اختلال پانیک یکی نیست (نیاز به حداقل یک ماه نگرانی/تغییر رفتار، S_DSM5TR/C2)."}
+    sources: [S_DSM5TR, S_CRASKE_2005, S_NICE_CG113, S_MSD_PANIC, S_STATPEARLS_PANIC]
+    review: {status: ai_draft, note: "v0.2 added how_to_rule_out, fa text, differential_source"}
+
+  - id: H_PANIC_DISORDER
+    display: {en: "Panic disorder", fa: "اختلال پانیک"}
+    urgency: routine
+    base_tier: candidate
+    gate: "H_PANIC_ATTACK_NOCTURNAL gated AND F_ANTICIPATORY_WORRY_1MONTH = present"
+    differential_source: S_MSD_PANIC/C5
+    prove:
+      - {how: {en: ">=1 attack followed for >=1 month by persistent worry and/or maladaptive behaviour change", fa: "حداقل یک حمله و سپس حداقل یک ماه نگرانی مداوم و/یا تغییر رفتار ناسازگار"}, source: S_MSD_PANIC/C5}
+    how_to_rule_out:
+      - {how: {en: "Duration criterion not met (<1 month)", fa: "معیار مدت برقرار نیست (کمتر از یک ماه)"}, source: S_DSM5TR/C2}
+      - {how: {en: "Attacks attributable to a substance or a medical condition", fa: "حمله‌ها ناشی از مواد یا یک بیماری طبی"}, source: S_DSM5TR/C3}
+    rule_out_limits: {en: "Requires the 1-month criterion; unknown duration is not 'absent'.", fa: "نیازمند معیار یک‌ماهه است؛ مدت نامعلوم به معنای «منفی» نیست."}
+    sources: [S_MSD_PANIC, S_DSM5TR, S_NICE_CG113]
+    review: {status: ai_draft}
 
   - id: H_HYPOGLYCEMIA
     display: {en: "Hypoglycemia (fasting/nocturnal)", fa: "هیپوگلیسمی"}
     urgency: high
     base_tier: must_not_miss
     gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] OR F_RELIEF_AFTER_EATING = present OR F_GLUCOSE_LOWERING_DRUG_ACCESS = present"
+    differential_source: S_ENDOTEXT_HYPO/C3
     prove:
-      - {how: "Document Whipple's triad (glucose <55 mg/dL during symptoms, relief with glucose)", source: S_CRYER_2009/C1}
-    rule_out_limits: "A normal random daytime glucose does not exclude episodic hypoglycemia."
+      - {how: {en: "Document Whipple's triad (low plasma glucose during symptoms, relief when glucose is raised)", fa: "ثبت تریاد ویپل (قند پلاسمای پایین هنگام علائم، بهبود با بالا رفتن قند)"}, source: S_CRYER_2009/C1}
+    how_to_rule_out:
+      - {how: {en: "Normal plasma glucose measured during a typical spontaneous episode (Whipple's triad not documented)", fa: "قند پلاسمای طبیعی در یک حمله خودبه‌خودی معمول (تریاد ویپل ثبت نشود)"}, source: S_CRYER_2009/C1}
+      - {how: {en: "If no episode can be captured: supervised 72-hour fast", fa: "اگر حمله‌ای ثبت نشد: ناشتایی ۷۲ ساعته تحت نظر"}, source: S_ENDOTEXT_HYPO/C2}
+    rule_out_limits: {en: "A normal random daytime glucose does not exclude episodic hypoglycemia.", fa: "قند تصادفی طبیعی در روز، هیپوگلیسمی دوره‌ای را رد نمی‌کند."}
     sources: [S_CRYER_2009, S_ENDOTEXT_HYPO, S_DIZON_1999]
+    review: {status: ai_draft, note: "v0.2 added how_to_rule_out, fa text; gate finding F_GLUCOSE_LOWERING_DRUG_ACCESS now defined"}
 
   - id: H_ARRHYTHMIA
     display: {en: "Paroxysmal arrhythmia", fa: "آریتمی حمله‌ای"}
     urgency: high
     base_tier: must_not_miss
-    gate: "F_PALPITATIONS = present OR F_ACTUAL_LOC in [present, uncertain] OR F_PRESYNCOPE = present"
-    rule_out_limits: "Normal ECG between episodes does not exclude intermittent arrhythmia."
-    sources: [S_AAFP_PALP_2024, S_AAFP_FPE_2026_PALP, S_ACC_SYNCOPE_2017]
+    gate: "F_PALPITATIONS = present OR F_CHEST_PAIN = present OR F_ACTUAL_LOC in [present, uncertain] OR F_PRESYNCOPE = present"
+    differential_source: S_MSD_PANIC/C4
+    prove:
+      - {how: {en: "ECG (12-lead), with ambulatory monitoring if episodes recur; symptom-rhythm correlation", fa: "نوار قلب ۱۲ لید و در صورت تکرار، پایش سرپایی؛ تطابق علامت با ریتم"}, source: S_NRDP_ANXIETY_2017/C8}
+    how_to_rule_out:
+      - {how: {en: "Normal 12-lead ECG and no arrhythmia on ambulatory monitoring during typical symptoms", fa: "نوار قلب طبیعی و نبود آریتمی در پایش سرپایی هنگام علائم معمول"}, source: S_NRDP_ANXIETY_2017/C6}
+    rule_out_limits: {en: "Normal ECG between episodes does not exclude intermittent arrhythmia.", fa: "نوار قلب طبیعی بین حمله‌ها آریتمی متناوب را رد نمی‌کند."}
+    sources: [S_AAFP_PALP_2024, S_AAFP_FPE_2026_PALP, S_ACC_SYNCOPE_2017, S_NRDP_ANXIETY_2017, S_MSD_PANIC]
+    review: {status: ai_draft, note: "v0.2 added `prove` (was missing -> line was always dropped), chest pain in gate"}
 
-  # Physician to add/approve: H_PANIC_DISORDER, H_OSA, H_SUBSTANCE_OR_WITHDRAWAL, H_THYROTOXICOSIS,
-  # H_NOCTURNAL_SEIZURE, H_ANEMIA, H_PHEOCHROMOCYTOMA (gated: paroxysmal HTN/headache/sweating),
-  # H_PE (gated: dyspnea/chest pain/risk factors; S_AHA_PE_2026).
+  - id: H_OSA
+    display: {en: "Obstructive sleep apnea", fa: "آپنه انسدادی خواب"}
+    urgency: routine
+    base_tier: candidate
+    gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND (F_SNORING = present OR F_WITNESSED_APNEA_GASPING = present)"
+    differential_source: S_CRASKE_2005/C2
+    prove:
+      - {how: {en: "Polysomnography or technically adequate home sleep apnea test after a comprehensive sleep evaluation", fa: "پلی‌سومنوگرافی یا تست خانگی آپنه خواب پس از ارزیابی کامل خواب"}, source: S_KAPUR_2017/C2}
+    how_to_rule_out:
+      - {how: {en: "Negative polysomnography (a negative home test is followed by polysomnography)", fa: "پلی‌سومنوگرافی منفی (تست خانگی منفی با پلی‌سومنوگرافی تکمیل می‌شود)"}, source: S_KAPUR_2017/C2}
+    rule_out_limits: {en: "Questionnaires alone cannot diagnose or exclude OSA.", fa: "پرسشنامه به‌تنهایی آپنه خواب را تشخیص یا رد نمی‌کند."}
+    sources: [S_KAPUR_2017, S_CRASKE_2005, S_ROYANT_2026]
+    review: {status: ai_draft}
+
+  - id: H_SUBSTANCE_OR_WITHDRAWAL
+    display: {en: "Substance/caffeine-induced or withdrawal-related panic-like episodes", fa: "حمله‌های شبه‌پانیک ناشی از مواد/کافئین یا ترک"}
+    urgency: moderate
+    base_tier: candidate
+    gate: "F_SUBSTANCE_USE = present OR F_CAFFEINE_STIMULANT_USE = present OR F_ALCOHOL_SEDATIVE_WITHDRAWAL = present"
+    differential_source: S_MSD_PANIC/C3
+    prove:
+      - {how: {en: "Clinical interview: substance/stimulant use, intoxication or withdrawal temporally linked to the episodes; drug screen if history unreliable", fa: "مصاحبه بالینی: مصرف/مسمومیت یا ترک مواد مرتبط زمانی با حمله‌ها؛ آزمایش مواد اگر شرح‌حال قابل اتکا نیست"}, source: S_NRDP_ANXIETY_2017/C2}
+    how_to_rule_out:
+      - {how: {en: "No substance, stimulant or withdrawal exposure temporally related to the episodes on interview", fa: "در مصاحبه، مواجهه با مواد، محرک یا ترک مرتبط زمانی با حمله‌ها وجود ندارد"}, source: S_NRDP_ANXIETY_2017/C2}
+    rule_out_limits: {en: "History may be unreliable; consider urine/plasma drug screening.", fa: "شرح‌حال ممکن است قابل اتکا نباشد؛ آزمایش ادرار/پلاسما برای مواد را در نظر بگیرید."}
+    sources: [S_NRDP_ANXIETY_2017, S_MSD_PANIC, S_NICE_CG113]
+    review: {status: ai_draft}
+
+  - id: H_THYROTOXICOSIS
+    display: {en: "Thyrotoxicosis / hyperthyroidism", fa: "تیروتوکسیکوز / پرکاری تیروئید"}
+    urgency: moderate
+    base_tier: candidate
+    gate: "F_HEAT_INTOLERANCE = present OR F_WEIGHT_LOSS = present"
+    differential_source: S_MSD_PANIC/C3
+    prove:
+      - {how: {en: "Plasma TSH (routine testing is indicated)", fa: "TSH پلاسما (آزمایش روتین اندیکاسیون دارد)"}, source: S_NRDP_ANXIETY_2017/C4}
+    how_to_rule_out:
+      - {how: {en: "Normal plasma TSH", fa: "TSH پلاسمای طبیعی"}, source: S_NRDP_ANXIETY_2017/C4}
+    rule_out_limits: {en: "Reference range must come from the reporting laboratory (no range in the KB yet).", fa: "محدوده مرجع باید از آزمایشگاه گزارش‌دهنده گرفته شود (هنوز در پایگاه دانش نیست)."}
+    sources: [S_NRDP_ANXIETY_2017, S_MSD_PANIC]
+    review: {status: ai_draft}
+
+  - id: H_NOCTURNAL_SEIZURE
+    display: {en: "Nocturnal (focal) epileptic seizure", fa: "تشنج صرعی شبانه"}
+    urgency: high
+    base_tier: must_not_miss
+    gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND (F_TONGUE_BITE = present OR F_POST_EVENT_CONFUSION = present)"
+    differential_source: S_ROYANT_2026/C1
+    prove:
+      - {how: {en: "EEG and/or polysomnography when indicated; specialist epilepsy assessment", fa: "نوار مغز و/یا پلی‌سومنوگرافی در صورت اندیکاسیون؛ ارزیابی متخصص صرع"}, source: S_ROYANT_2026/C2}
+    how_to_rule_out:
+      - {how: {en: "Typical events captured on video-EEG/polysomnography without epileptiform activity", fa: "ثبت حمله‌های معمول در ویدئو-EEG/پلی‌سومنوگرافی بدون فعالیت صرعی"}, source: S_ROYANT_2026/C2}
+    rule_out_limits: {en: "A routine interictal EEG does not exclude epilepsy; do not routinely use EEG for TLoC.", fa: "EEG بین‌حمله‌ای معمولی صرع را رد نمی‌کند؛ EEG برای بیهوشی گذرا روتین نیست."}
+    sources: [S_ROYANT_2026, S_NRDP_ANXIETY_2017, S_NICE_CG109]
+    review: {status: ai_draft}
+
+  - id: H_PARASOMNIA
+    display: {en: "NREM parasomnia (sleep terror / confusional arousal)", fa: "پاراسومنیای NREM (وحشت شبانه / بیداری گیج)"}
+    urgency: routine
+    base_tier: candidate
+    gate: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_EVENT_AMNESIA = present"
+    differential_source: S_CRASKE_2005/C2
+    prove:
+      - {how: {en: "Video-polysomnography / home video of typical episodes", fa: "ویدئو-پلی‌سومنوگرافی / فیلم خانگی از حمله‌های معمول"}, source: S_MAINIERI_2023/C1}
+    how_to_rule_out:
+      - {how: {en: "Full recall of the episode and awake panic on waking (nocturnal panic is distinct from sleep terrors)", fa: "به‌یادآوردن کامل حمله و بیداری کامل همراه پانیک (پانیک شبانه از وحشت شبانه متمایز است)"}, source: S_CRASKE_2005/C2}
+    rule_out_limits: {en: "Amnesia items have limited sensitivity for disorders of arousal.", fa: "فراموشی حمله حساسیت محدودی برای اختلالات برانگیختگی دارد."}
+    sources: [S_LOPEZ_2023, S_MAINIERI_2023, S_CRASKE_2005]
+    review: {status: ai_draft}
+
+  - id: H_PHEOCHROMOCYTOMA
+    display: {en: "Pheochromocytoma / paraganglioma (second tier)", fa: "فئوکروموسیتوم / پاراگانگلیوم (سطح دوم)"}
+    urgency: moderate
+    base_tier: rare_must_consider
+    gate: "F_EPISODIC_HEADACHE = present AND F_KNOWN_HYPERTENSION = present AND F_PALPITATIONS = present"
+    differential_source: S_NRDP_ANXIETY_2017/C5
+    prove:
+      - {how: {en: "Plasma free or urinary fractionated metanephrines", fa: "متانفرین‌های آزاد پلاسما یا متانفرین‌های جزءبه‌جزء ادرار"}, source: S_LENDERS_2014/C1}
+    how_to_rule_out:
+      - {how: {en: "Normal plasma free or urinary fractionated metanephrines", fa: "متانفرین‌های طبیعی پلاسما یا ادرار"}, source: S_LENDERS_2014/C1}
+    rule_out_limits: {en: "Not routine (rare); preanalytical factors cause false results.", fa: "روتین نیست (نادر)؛ عوامل پیش‌آزمایشگاهی نتایج کاذب می‌دهند."}
+    sources: [S_NRDP_ANXIETY_2017, S_LENDERS_2014]
+    review: {status: ai_draft}

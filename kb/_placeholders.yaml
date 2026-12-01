@@ -1,34 +1,6 @@
 # INERT STUBS — added by the software build, NOT medical content.
-# These ids are referenced by draft KB entries (gates, rules, actions) but are not yet defined.
-# They exist only so cross-reference validation can pass. Every entry is marked PLACEHOLDER:
-#   - placeholder findings are never extracted from patient text (state stays unknown),
-#   - placeholder hypotheses have no gate (never output),
-#   - placeholder plan steps have no text or source (always dropped by the audit gate).
-# Physician: replace each stub by a real entry in the main KB file and delete it here.
-
-findings:
-  - id: F_GLUCOSE_LOWERING_DRUG_ACCESS     # referenced by H_HYPOGLYCEMIA gate
-    value_type: boolean
-    status: "PLACEHOLDER — physician to fill"
-  - id: V_HR                              # referenced by A_E_PULSE_BP.updates
-    value_type: numeric
-    status: "PLACEHOLDER — physician to fill (unit)"
-  - id: V_SBP
-    value_type: numeric
-    status: "PLACEHOLDER — physician to fill (unit)"
-  - id: V_DBP
-    value_type: numeric
-    status: "PLACEHOLDER — physician to fill (unit)"
-
-hypotheses:
-  - id: H_PANIC_DISORDER                  # referenced by R_PANIC_DISORDER_BLOCK_01
-    display: {en: "PLACEHOLDER — physician to fill", fa: "PLACEHOLDER — physician to fill"}
-    status: "PLACEHOLDER — physician to fill"
-    gate: null
-
-plan_steps:
-  - id: P_TLOC_INITIAL                    # referenced by R_SAFETY_LOC_UNCERTAIN_01 (force_plan)
-    order: 1
-    indication: null
-    do: "PLACEHOLDER — physician to fill"
-    status: "PLACEHOLDER — physician to fill"
+# v0.2: the v0.1 stubs (F_GLUCOSE_LOWERING_DRUG_ACCESS, V_HR/V_SBP/V_DBP, H_PANIC_DISORDER, P_TLOC_INITIAL) were
+# replaced by sourced, AI-drafted entries in the main KB files. Nothing is stubbed here at the moment.
+findings: []
+hypotheses: []
+plan_steps: []

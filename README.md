@@ -1,3 +1,22 @@
+# How to run the interview
+
+1. One-time setup (Windows): `powershell -ExecutionPolicy Bypass -File scripts\setup.ps1`
+   (macOS/Linux: `python3.11 -m venv .venv && .venv/bin/pip install -r requirements.txt`).
+2. Start the UI: `powershell -ExecutionPolicy Bypass -File scripts\serve.ps1` (macOS/Linux: `scripts/serve.sh`).
+   The browser opens `http://127.0.0.1:8000/`. The default extractor is the offline mock; add `-Llm`
+   (`--llm` for serve.sh) to use the LLM key in `.env`.
+3. The pinned **Case** banner at the top shows the default case (the official sample case: statement, age 30,
+   female, Persian). To use another case, click "Use a different case", type the statement, set age and sex
+   (both required; "Prefill" lets the extractor read them from the statement), then "Use this case".
+4. Click **Start interview**. Read each question (counter `Q n/5`, phase label), type the patient's answer
+   yourself, and click **Send**. The system never answers on its own. "Why this question?" shows the
+   chosen action, U/D/A/C/B, the 2 rejected actions and the source. The side panel is the live findings ledger.
+5. The result screen shows the DDx, the conditional plan, the safety-net, dropped lines and the uncertainty ledger.
+   Each line has an expandable trace, and each source id opens the Source viewer. Download report.html,
+   transcript.json, steps.jsonl and manifest.json, or click **New case**.
+
+Terminal alternative: `python -m cad --mock-llm` (asks for the statement, then age/sex if they are missing, then each answer).
+
 # Traceable CAD — panic-like presentation (competition spec v0.1, 2026-11-24)
 
 ## Sample case (official one-liner)
@@ -58,16 +77,17 @@ pip install -r requirements.txt
 
 ## Run
 ```bash
-python -m cad --mock-llm --kb-lenient                                                   # interactive, no API calls
-python -m cad --mock-llm --kb-lenient --answers eval/vignettes/official_case.yaml      # scripted judge answers
-python -m cad --kb-lenient                                                              # real LLM extraction
-python -m cad --replay runs/<timestamp>/transcript.json --kb-lenient                   # deterministic re-run
-python eval/run_eval.py --mock-llm --kb-lenient                                         # all vignettes, scoring sheet
+python -m cad --mock-llm                                                   # interactive, no API calls
+python -m cad --mock-llm --answers eval/vignettes/official_case.yaml      # scripted judge answers
+python -m cad                                                              # real LLM extraction
+python -m cad --replay runs/<timestamp>/transcript.json                   # deterministic re-run
+python eval/run_eval.py --mock-llm                                         # all 15 vignettes, scoring sheet
+python scripts/kb_tools.py review-queue                                    # regenerate REVIEW_QUEUE.md
+python scripts/kb_tools.py corpus                                          # regenerate kb/corpus/*.md
 python -m pytest -q
 ```
-`--kb-lenient` is needed **only** while `kb/sources.yaml` has the duplicate `status:` key in `S_NICE_CG113`.
-Without it, the KB is refused (correct behaviour). Lenient mode keeps the last value and records a warning in the
-manifest and the report. Remove the flag once the physician fixes the key.
+Duplicate YAML keys make the KB refuse to load (the `S_NICE_CG113` duplicate `status:` was fixed in v0.2; no flag is
+needed). Intake flags: `--age 30 --sex female` (otherwise prefilled from the statement, or asked before action 1).
 
 Interactive mode: type the patient statement, then type the judge's answer to each question. Questions and the
 report use the patient's language (Persian script or Finglish -> fa, otherwise en; override with `--lang`).
@@ -76,30 +96,36 @@ report use the patient's language (Persian script or Finglish -> fa, otherwise e
 ```bash
 powershell -ExecutionPolicy Bypass -File scripts\setup.ps1     # venv + install + run tests
 powershell -ExecutionPolicy Bypass -File scripts\demo.ps1      # official sample case, opens report.html
-powershell -ExecutionPolicy Bypass -File scripts\serve.ps1     # HTTP API + docs page in the browser
+powershell -ExecutionPolicy Bypass -File scripts\serve.ps1     # interview UI at http://127.0.0.1:8000/
 ```
 
-## HTTP API
-`python -m cad.api --mock-llm --kb-lenient` (or `scripts\serve.ps1`) serves on `http://127.0.0.1:8000`.
-Interactive docs: `/docs`. It uses the same engine as the terminal, one request per judge answer.
+## HTTP API (and the web UI)
+`python -m cad.api --mock-llm` (or `scripts\serve.ps1`, `scripts/serve.sh`) serves the interview UI at `http://127.0.0.1:8000/`.
+The API docs are at `/docs`. It uses the same engine as the terminal, one request per judge answer. **The UI and API never answer
+on their own**: there is no scripted, vignette or replay answer path, and `POST /sessions/{id}/answer` accepts only `{answer}`
+(extra fields are rejected).
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/sessions` `{statement, lang?}` | start; returns `session_id` and the first question |
-| POST | `/sessions/{id}/answer` `{answer}` | send the judge's answer; returns the next question, or `result` when `done` |
-| GET | `/sessions/{id}` | current state |
+| GET | `/` | the interview UI (case banner, start → interview → result) |
+| GET | `/config` | default case (`config.yaml -> default_case`), provider badge, max actions |
+| POST | `/prefill` `{statement, lang?}` | extractor's D_AGE / D_SEX prefill for the intake form |
+| POST | `/sessions` `{statement, age, sex, lang?}` | start (age and sex required); returns `session_id` and the first question |
+| POST | `/sessions/{id}/answer` `{answer}` | the human-typed answer; returns the next question, or `result` when `done` |
+| GET | `/sessions/{id}` | current state, including the live findings ledger |
 | GET | `/sessions/{id}/report` | the HTML report (when finished) |
+| GET | `/sessions/{id}/files/{name}` | `report.html`, `transcript.json`, `steps.jsonl`, `manifest.json` |
+| GET | `/sources/{id}` | Source viewer: citation, claims, verbatim quotes, locator, URL/DOI, status, `kb/corpus` excerpts |
 | GET | `/health`, `/kb` | liveness; KB hash, counts, warnings |
 
-`result` holds `ddx` (with `for`/`against`), `pathways`, `plan`, `safety_net`, `dropped`, `ledger`, `manifest`; each line
-carries its full `chains` (patient span → finding → rule → source/claim). For real LLM extraction omit `--mock-llm`;
-the server reads the key from `.env` and never prompts (run `python -m cad` once to create it). Sessions are kept in
-memory, in one process. Use `curl` or `/docs`; Windows PowerShell 5.1 may show Persian JSON garbled in its console
-(a display issue, not a server issue).
+For real LLM extraction omit `--mock-llm` (`scripts\serve.ps1 -Llm`). The server reads the key from `.env` and never prompts
+(run `python -m cad` once to create it). Sessions are kept in memory, in one process.
 
 ## Tests and CI
-`python -m pytest -q` runs 57 tests (KB validation, conditions, unknown≠absent, Persian negation, labs, audit,
-selector, replay, API, provider cost cap). `.github/workflows/tests.yml` runs them plus a mock end-to-end run on every push.
+`python -m pytest -q` runs 111 tests. They cover KB validation, conditions, unknown≠absent, Persian negation, labs, audit, the phased
+selector, always_ask limits, intake and applicability-unknown, replay, the API and UI endpoints, the no-auto-answer guard, the
+provider cost cap and token budget, steps.jsonl, gloss, allowed_ids, evidence (every cited claim quoted), the review queue,
+and the 15 vignettes. `.github/workflows/tests.yml` runs them plus a mock end-to-end run and `kb_tools.py check` on every push.
 ## API key setup
 On the first run without `--mock-llm`, the program asks for the provider (`anthropic` or `openrouter`), the API key
 (hidden input) and the model id, then writes `.env` (git-ignored). See `.env.example`. To change them, edit or delete
@@ -107,11 +133,14 @@ On the first run without `--mock-llm`, the program asks for the provider (`anthr
 
 **Cost cap:** `config.yaml` -> `cost_cap_usd` (default $3, per run). Before each call the projected cost is checked,
 and the run stops hard if it would exceed the cap. Prices per model live in `config.yaml` -> `llm.prices_usd_per_mtok`.
-They are **PLACEHOLDER (null)** until you verify them on the provider's pricing page. With a null price the run refuses
-to start unless you pass `--allow-unpriced`, in which case tokens are counted but the cap cannot be enforced.
+`claude-haiku-5-5` costs $0.10 input / $0.50 output per MTok. It was read on 2026-12-01 from https://claude.com/pricing#api (the URL and date are
+in `llm.prices_source`). Other models are null: the run refuses them unless you pass `--allow-unpriced`, and then the $ cap
+cannot be enforced. **Token budget:** `max_total_tokens` (default 200000 per run) is always enforced, even when unpriced.
 
 The LLM is used **only** for extraction (`cad/llm/extract.py`). Temperature is 0, the schema is closed with
-enum-restricted ids, the output is validated, there is one retry, and the fallback is `unmapped`.
+enum-restricted ids, the output is validated, there is one retry, and the fallback is `unmapped`. A statement is matched against all
+findings, but an answer only against the findings its action updates (plus demographics), which keeps the prompt small. Each call's size is
+logged in `steps.jsonl`. An optional `gloss_en` gives the English meaning of a non-English span, for display only. Spans stay verbatim.
 
 ## Editing the KB
 All medical content lives in `kb/*.yaml`. The engine validates it at start-up (`cad/kb.py`) and refuses to run on:
@@ -122,6 +151,13 @@ All medical content lives in `kb/*.yaml`. The engine validates it at start-up (`
 - duplicate YAML keys.
 
 Free-text conditions don't stop the run. They make the item inert and are listed as warnings in the report.
+
+**Evidence-built KB (v0.2):** every claim in `sources.yaml` has a verbatim `quote` (≤25 words), `url` and `fetched_on`, or
+an explicit `quote: PLACEHOLDER`. `kb/approach.yaml` is the published approach (safety → core → discriminating → lab). It
+assigns each action's `phase`, and the loader refuses a mismatch. `always_ask` needs `always_ask_source` (a fetched claim), and the KB
+allows at most 2. Items marked `review: {status: ai_draft}` were drafted by the AI build from fetched sources. They are listed in
+`REVIEW_QUEUE.md` and badged "AI-drafted, pending physician review" in the report and UI. After editing the KB, run
+`python scripts/kb_tools.py review-queue` and `python scripts/kb_tools.py corpus`; a test fails if you forget.
 
 Two files were added by the software build. Neither contains medical judgement, and both need physician sign-off:
 - `kb/_placeholders.yaml`: inert stubs for ids the draft KB references but does not define (`F_GLUCOSE_LOWERING_DRUG_ACCESS`,
@@ -143,7 +179,10 @@ eligible only when `indicated_when` holds.
 Each run writes `runs/<timestamp>/`:
 - `report.html`: DDx, plan, safety-net, uncertainty ledger, counterfactuals, dropped lines, manifest;
 - `transcript.json`: every extraction, for replay;
-- `manifest.json`: model id, KB hash, engine version, actions, stop_reason, tokens/cost, report sha256.
+- `manifest.json`: model id, KB hash, engine version, actions, stop_reason, phases, intake, tokens/cost, report sha256;
+- `steps.jsonl`: one line per pipeline step (intake, kb_load, lang_detect, normalize, extract [llm/code], validate,
+  store_update, safety_rules, applicability, scoring, gates, plan, select, ask, stop, audit, render), with an input hash and summary,
+  output summary, rule ids, tokens, cost and ms. The UI shows it as "Pipeline log".
 
 Every output line has a collapsible **Trace**:
 ```
@@ -159,7 +198,10 @@ Every output line has a collapsible **Trace**:
   citation with a citable status, or applicability. Removed lines appear under *Lines dropped by the audit gate* with
   the reason.
 
-How the selector works: U(a) = D x A x C − B is a heuristic, **not** information gain. A is found by simulating each
+How the selector works: actions are taken in algorithm order, phase by phase (safety → core → discriminating → lab). The
+selector picks from the lowest phase that still has an action with A>0 or `always_ask`. Inside a phase it ranks by
+U(a) = D x A x C − B, a heuristic, **not** information gain. D counts pairs already in the DDx fully, and pairs that an answer would
+bring in at `reachable_pair_weight`. Ties go round-robin over the approach's hypothesis groups. A is found by simulating each
 possible answer and checking whether it changes the pathway, DDx membership/priority, the indicated plan/tests or the
 safety-net. The run stops when no eligible action can change any of those (`decision_stable`), or after 5 actions.
 

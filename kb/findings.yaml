@@ -2,13 +2,15 @@
 # state: present | absent | unknown   (unknown is the default; never inferred as absent)
 # certainty: explicit | uncertain
 # value_type: boolean | categorical | numeric
+# v0.2: findings marked `review: {status: ai_draft}` were added by the AI build (BUILD_SPEC v3 Phase 2); each is
+# named by a fetched source claim (`source`). Synonyms are plain-language renderings, not medical judgement.
 findings:
   - id: F_PRESYNCOPE            # "feels about to lose consciousness"
     value_type: boolean
     synonyms:
-      fa: ["انگار دارم بیهوش میشم", "حس غش", "هوشیاری از دست میدادم"]
+      fa: ["انگار دارم بیهوش میشم", "دارم بیهوش میشم", "حس غش", "دارم غش میکنم", "هوشیاری از دست میدادم"]
       finglish: ["halat e ghash", "hoshiyari az dast"]
-      en: ["felt I was going to pass out", "lightheaded", "near-faint"]
+      en: ["felt I was going to pass out", "going to pass out", "lightheaded", "near-faint"]
     note: "Does NOT imply F_ACTUAL_LOC. S_NICE_CG109/C1: uncertain LOC is treated as TLoC until clarified."
 
   - id: F_ACTUAL_LOC
@@ -33,7 +35,9 @@ findings:
   - id: F_DREAD
     value_type: boolean
     synonyms:
-      fa: ["دلهره", "حس اتفاق بد"]
+      fa: ["دلهره", "حس اتفاق بد", "ترس شدید"]
+      finglish: ["dalhore", "dalhoreh"]
+      en: ["dread", "intense fear", "sense of doom", "terrified", "frightened", "scared"]
 
   - id: F_DIZZINESS
     value_type: boolean
@@ -50,7 +54,139 @@ findings:
 
   - id: F_PALPITATIONS
     value_type: boolean
+    synonyms:
+      fa: ["تپش قلب", "قلبم تند میزد"]
+      finglish: ["tapesh ghalb"]
+      en: ["palpitations", "heart racing", "heart pounding", "pounding heart", "heart was racing"]
 
-  # ... physician adds: F_SNORING_WITNESSED_APNEA, F_STIMULANT_OR_DRUG_USE, F_ALCOHOL_WITHDRAWAL,
-  #     F_GLUCOSE_LOWERING_DRUG_ACCESS, F_WEIGHT_LOSS_HEAT_INTOLERANCE, F_TONGUE_BITE_INCONTINENCE,
-  #     F_ANTICIPATORY_WORRY_1MONTH, F_HEAVY_MENSES, F_PREGNANCY_POSSIBLE, vitals, lab-derived findings
+  # ---------------------------------------------------------------- v0.2 (AI-drafted, sourced)
+  - id: F_PEAK_WITHIN_MINUTES
+    value_type: boolean
+    note: "The fear/discomfort peaked within minutes (panic attack definition)."
+    source: S_STATPEARLS_PANIC/C1
+    review: {status: ai_draft}
+
+  - id: F_CHEST_PAIN
+    value_type: boolean
+    synonyms:
+      fa: ["درد قفسه سینه", "درد سینه"]
+      en: ["chest pain"]
+    source: S_NRDP_ANXIETY_2017/C8
+    review: {status: ai_draft}
+
+  - id: F_SUBSTANCE_USE
+    value_type: boolean
+    synonyms:
+      en: ["I drink alcohol"]
+    note: "Alcohol, recreational drugs, stimulant or self-medication use (incl. intoxication)."
+    source: S_NRDP_ANXIETY_2017/C2
+    review: {status: ai_draft}
+
+  - id: F_CAFFEINE_STIMULANT_USE
+    value_type: boolean
+    note: "Caffeine or other stimulant use, or a recent increase in habitual dose."
+    synonyms:
+      fa: ["قهوه زیاد"]
+      en: ["a lot of coffee", "energy drinks"]
+    source: S_NRDP_ANXIETY_2017/C3
+    review: {status: ai_draft}
+
+  - id: F_ALCOHOL_SEDATIVE_WITHDRAWAL
+    value_type: boolean
+    note: "Recently stopped or cut down alcohol (or sedatives) before the episodes."
+    source: S_NRDP_ANXIETY_2017/C2
+    review: {status: ai_draft}
+
+  - id: F_GLUCOSE_LOWERING_DRUG_ACCESS
+    value_type: boolean
+    note: "Takes, or has access to, insulin or an insulin secretagogue (e.g. sulfonylurea)."
+    source: S_CRYER_2009/C4
+    review: {status: ai_draft}
+
+  - id: F_SNORING
+    value_type: boolean
+    synonyms:
+      fa: ["خروپف"]
+      en: ["snoring", "I snore"]
+    source: S_KAPUR_2017/C3
+    review: {status: ai_draft}
+
+  - id: F_WITNESSED_APNEA_GASPING
+    value_type: boolean
+    synonyms:
+      en: ["gasping", "choking in my sleep", "stop breathing"]
+      fa: ["نفسم بند میاد", "با خفگی بیدار"]
+    note: "Witnessed pauses in breathing, or waking with gasping/choking."
+    source: S_KAPUR_2017/C3
+    review: {status: ai_draft}
+
+  - id: F_DAYTIME_SLEEPINESS
+    value_type: boolean
+    source: S_KAPUR_2017/C4
+    review: {status: ai_draft}
+
+  - id: F_EVENT_AMNESIA
+    value_type: boolean
+    synonyms:
+      en: ["I don't remember it", "don't remember the episode"]
+      fa: ["یادم نمیاد چی شد"]
+    note: "No memory of the episode afterwards (or of behaviour others witnessed)."
+    source: S_LOPEZ_2023/C2
+    review: {status: ai_draft}
+
+  - id: F_TONGUE_BITE
+    value_type: boolean
+    source: S_NICE_CG109/C2
+    review: {status: ai_draft}
+
+  - id: F_POST_EVENT_CONFUSION
+    value_type: boolean
+    source: S_NICE_CG109/C3
+    review: {status: ai_draft}
+
+  - id: F_HEAT_INTOLERANCE
+    value_type: boolean
+    source: S_NRDP_ANXIETY_2017/C4
+    review: {status: ai_draft}
+
+  - id: F_WEIGHT_LOSS
+    value_type: boolean
+    synonyms:
+      fa: ["کاهش وزن"]
+      en: ["weight loss", "lost weight"]
+    source: S_NRDP_ANXIETY_2017/C4
+    review: {status: ai_draft}
+
+  - id: F_EPISODIC_HEADACHE
+    value_type: boolean
+    note: "Headache during the episodes."
+    source: S_NRDP_ANXIETY_2017/C5
+    review: {status: ai_draft}
+
+  - id: F_KNOWN_HYPERTENSION
+    value_type: boolean
+    note: "High blood pressure known or measured during episodes."
+    source: S_NRDP_ANXIETY_2017/C5
+    review: {status: ai_draft}
+
+  - id: F_ANTICIPATORY_WORRY_1MONTH
+    value_type: boolean
+    note: "For >=1 month after an attack: persistent worry about more attacks/their consequences, or avoidance."
+    source: S_MSD_PANIC/C5
+    review: {status: ai_draft}
+
+  - id: V_HR
+    value_type: numeric
+    unit: "beats/min"
+    note: "Exam item (split from A_E_PULSE_BP). No fetched source gives thresholds yet -> no rule uses it (PLACEHOLDER)."
+    review: {status: ai_draft}
+  - id: V_SBP
+    value_type: numeric
+    unit: mmHg
+    note: "Exam item. No fetched threshold -> unused (PLACEHOLDER)."
+    review: {status: ai_draft}
+  - id: V_DBP
+    value_type: numeric
+    unit: mmHg
+    note: "Exam item. No fetched threshold -> unused (PLACEHOLDER)."
+    review: {status: ai_draft}

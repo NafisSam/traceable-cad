@@ -1,10 +1,17 @@
-# Source registry — v0.1 (2026-11-24)
+# Source registry — v0.2 (2026-12-01)
 # status:
 #   verified_primary   = record confirmed in PubMed / official publisher page
 #   verified_secondary = existence confirmed; specific claim seen only in a secondary summary -> physician must check the original text
 #   to_verify          = cited by another LLM or from memory; NOT yet checked. Do not use in rules until verified.
 # applicability: the engine refuses to attach a source to a rule whose patient context falls outside `applies_when`.
 # claims: each claim the KB relies on. A rule cites source_id + claim_id, never the source alone.
+#
+# v0.2 (BUILD_SPEC v3 Phase 2): every claim now carries the verbatim evidence it rests on:
+#   quote       <= 25 words copied verbatim from the page/abstract actually fetched on `fetched_on`
+#   url         the page the quote was read from (quote_via: when the quote comes from a secondary source)
+#   review      {status: ai_draft} = added or changed by the AI build, pending physician review
+#   quote: "PLACEHOLDER — ..." = no fetched text supports this claim yet (listed in PLACEHOLDERS.md)
+# Fetched excerpts (with more context) are in kb/corpus/<source_id>.md. Runtime never calls the web.
 
 sources:
 
@@ -16,35 +23,72 @@ sources:
     claims:
       - id: C1
         text: "Panic attack = abrupt surge of intense fear/discomfort peaking within minutes, with >=4 of 13 symptoms."
+        quote: "A panic attack involves the sudden onset of intense fear or discomfort accompanied by at least 4 of the 13 symptoms"
+        quote_via: S_MSD_PANIC
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        locator: "MSD Manual Professional, 'Symptoms and Signs' (secondary account of DSM-5-TR)"
       - id: C2
         text: "Panic disorder requires recurrent unexpected attacks + >=1 month of persistent worry or maladaptive behaviour change."
+        quote: "In addition,≥ 1 attack has been followed by one or both of the following for ≥ 1 month by:"
+        quote_via: S_MSD_PANIC
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        locator: "MSD Manual Professional, 'Diagnosis' (DSM-5-TR criteria as reported)"
       - id: C3
         text: "Panic disorder is not diagnosed if attacks are attributable to a substance/medication or another medical condition (e.g., hyperthyroidism, cardiopulmonary disorders)."
-    verified_via: "BMJ Best Practice topic 121; Medscape; Canadian anxiety guideline 2014 Table 11"
-    todo: "Physician to check wording against DSM-5-TR text."
+        quote: "the symptoms must not be better explained by a general medical condition (such as hyperthyroidism or an acute coronary syndrome) or by substance use"
+        quote_via: S_MSD_PANIC
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        locator: "MSD Manual Professional, 'Diagnosis' (DSM-5-TR criteria as reported)"
+    verified_via: "BMJ Best Practice topic 121; Medscape; Canadian anxiety guideline 2014 Table 11; v0.2: MSD Manual Professional (fetched 2026-12-01)"
+    todo: "Physician to check wording against DSM-5-TR text. Quotes are from MSD Manual's account of DSM-5-TR, not from the manual itself."
 
   - id: S_NICE_CG113
-    citation: "NICE CG113. Generalised anxiety disorder and panic disorder in adults: management. Published 2011; last updated April 2026."
-    url: "https://www.nice.org.uk/guidance/cg113"
+    citation: "NICE CG113. Generalised anxiety disorder and panic disorder in adults: management. Published 26 January 2011; last updated 15 June 2020 (as printed on the page fetched 2026-12-01)."
+    url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
     type: guideline
     status: verified_secondary
     applies_when: "adults >=18 with GAD or panic disorder (with or without agoraphobia or panic attacks)"
     claims:
       - id: C1
         text: "A person presenting with a panic attack (A&E or other settings) should undergo the minimum investigations necessary to exclude acute physical problems."
-        locator: "Rec 1.3.6 (per nice.org.uk/guidance/cg113/chapter/1-guidance)"
+        locator: "Rec 1.3.6"
+        quote: "undergo the minimum investigations necessary to exclude acute physical problems"
+        url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
+        fetched_on: "2026-12-01"
       - id: C2
         text: "Stepped care: self-help for mild-moderate (1.3.9); CBT or antidepressant for moderate-severe (1.3.12); an SSRI licensed for panic disorder unless otherwise indicated (1.3.25)."
-        locator: "Recs 1.3.9, 1.3.12, 1.3.25 (per chapter/1-guidance)"
+        locator: "Recs 1.3.9, 1.3.12, 1.3.25"
+        quote: "Unless otherwise indicated, an SSRI licensed for panic disorder should be offered."
+        url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
+        fetched_on: "2026-12-01"
       - id: C3
         text: "Benzodiazepines are associated with a less good outcome in the long term and should not be prescribed for panic disorder."
-        locator: "Rec 1.3.20 (per chapter/1-guidance)"
-    status: verified_primary
-    todo: "NICE renumbered recommendations in the April 2026 update (added 1.3.10, 1.3.13). Before submission, confirm numbers against the current PDF; if they shifted, update locators."
+        locator: "Rec 1.3.20"
+        quote: "Benzodiazepines are associated with a less good outcome in the long term and should not be prescribed for the treatment of individuals with panic disorder."
+        url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+      - id: C4
+        text: "The diagnostic process should elicit relevant information including personal history and any self-medication."
+        locator: "Rec 1.3.2"
+        quote: "The diagnostic process should elicit necessary relevant information such as personal history, any self-medication"
+        url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C5
+        text: "Specialist reassessment of panic disorder includes any substance use, including nicotine, alcohol, caffeine and recreational drugs."
+        locator: "Rec 1.3.36 (step 5, specialist services)"
+        quote: "any substance use, including nicotine, alcohol, caffeine and recreational drugs"
+        url: "https://www.nice.org.uk/guidance/cg113/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+    todo: "v0.2: recommendation numbers 1.3.2/1.3.6/1.3.9/1.3.12/1.3.20/1.3.25/1.3.36 confirmed on the page fetched 2026-12-01. That page says 'Last updated: 15 June 2020' — the v0.1 note about an April 2026 renumbering was NOT confirmed; physician to check."
 
   - id: S_NICE_CG109
-    citation: "NICE CG109. Transient loss of consciousness ('blackouts') in over 16s. Published 2010; last updated 21 Nov 2023."
-    url: "https://www.nice.org.uk/guidance/cg109"
+    citation: "NICE CG109. Transient loss of consciousness ('blackouts') in over 16s. Published 25 August 2010; last updated 21 November 2023."
+    url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
     type: guideline
     status: verified_primary
     applies_when: "age >16 AND (actual_loss_of_consciousness = present OR uncertain)"
@@ -52,11 +96,52 @@ sources:
     claims:
       - id: C1
         text: "If it is uncertain whether TLoC occurred, assume TLoC until proven otherwise."
-        locator: "Recommendations, 1.1.1 'Determining whether the person had TLoC'"
+        locator: "Rec 1.1.1.4 'Determining whether the person had TLoC'"
+        quote: "If this is uncertain it should be assumed that they had TLoC until proven otherwise."
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
       - id: C2
         text: "Gather event details: posture before the event, prodrome (sweating, feeling warm), appearance, movements, tongue biting, injury."
-        locator: "1.1.1"
-    todo: "Record red-flag recommendation numbers (e.g. ECG abnormality, exertional TLoC) directly from the guideline. Do NOT use the section number '1.1.4.2' quoted by GPT until checked."
+        locator: "Rec 1.1.1.2"
+        quote: "any tongue-biting (record whether the side or the tip of the tongue was bitten)"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+      - id: C3
+        text: "Refer for specialist epilepsy assessment (seen within 2 weeks) when TLoC has features strongly suggestive of epileptic seizures: bitten tongue, head-turning, no memory of witnessed abnormal behaviour, unusual posturing, prolonged limb-jerking, confusion after the event, prodromal deja vu/jamais vu."
+        locator: "Rec 1.2.2.1 'Suspected epilepsy'"
+        quote: "Refer people who present with 1 or more of the following features (that is, features that are strongly suggestive of epileptic seizures)"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C4
+        text: "Record a 12-lead ECG with automated interpretation in people with TLoC."
+        locator: "Rec 1.1.2.2"
+        quote: "Record a 12-lead electrocardiogram (ECG) using automated interpretation."
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C5
+        text: "If the person has not made a full recovery of consciousness (or has an injury), use clinical judgement on management and urgency."
+        locator: "Rec 1.1.1.1"
+        quote: "they have not made a full recovery of consciousness, use clinical judgement to determine appropriate management and the urgency of treatment"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C6
+        text: "Refer urgently (within 24 h) for cardiovascular assessment anyone with TLoC plus an ECG abnormality, heart failure, TLoC during exertion, family history of sudden cardiac death <40 y, new unexplained breathlessness, or a heart murmur."
+        locator: "Rec 1.1.4.2 'Red flags'"
+        quote: "Refer urgently for cardiovascular assessment, with the referral reviewed and prioritised by an appropriate specialist within 24 hours"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C7
+        text: "Do not routinely use EEG in the investigation of TLoC."
+        locator: "Rec 1.2.2.1 (last sentence)"
+        quote: "Do not routinely use EEG in the investigation of TLoC"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+    todo: "v0.2: '1.1.4.2' is confirmed as the red-flag recommendation on the page fetched 2026-12-01."
 
   # Case note: the patient did NOT lose consciousness. Syncope/TLoC sources stay in the KB for generality,
   # but their applies_when blocks them for pure presyncope.
@@ -72,11 +157,13 @@ sources:
       - id: C1
         text: "Routine comprehensive laboratory testing is not useful in syncope evaluation; testing should be targeted."
         status: to_verify
+        quote: "PLACEHOLDER — not fetched (abstract not in PubMed; full text not opened in v0.2)"
     todo: "Abstract not available in PubMed; open the full text to confirm C1 and its class/LOE."
 
   - id: S_AAFP_PALP_2024
     citation: "Gauer RL, Thomas MF, McNutt RA. Palpitations: Evaluation, Management, and Wearable Smart Devices. Am Fam Physician. 2024;110(3):259-269."
     pmid: "39283849"
+    url: "https://www.aafp.org/pubs/afp/issues/2024/0900/palpitations.html"
     type: review
     status: verified_primary
     applies_when: "palpitations = present"
@@ -84,6 +171,21 @@ sources:
     claims:
       - id: C1
         text: "History, examination and directed testing identify the cause of palpitations in about 40% of patients."
+        quote: "PLACEHOLDER — the '40%' figure was not found in the abstract/SORT text fetched 2026-12-01"
+      - id: C2
+        text: "All patients with palpitations should have a 12-lead ECG as part of the initial evaluation."
+        locator: "SORT: Key recommendations for practice (evidence rating C)"
+        quote: "All patients with palpitations should have a 12-lead ECG as part of the initial evaluation to screen for structural and ischemic heart disease"
+        url: "https://www.aafp.org/pubs/afp/issues/2024/0900/palpitations.html"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C3
+        text: "Common triggers of palpitations: cardiac, endocrine and metabolic disorders, medication or illicit drug use, psychosomatic disorders."
+        locator: "Abstract"
+        quote: "Common triggers are cardiac disorders, endocrine and metabolic disorders, medication or illicit drug use, or psychosomatic disorders."
+        url: "https://pubmed.ncbi.nlm.nih.gov/39283849/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_AAFP_FPE_2026_PALP
     citation: "AAFP FP Essentials 562: Cardiovascular Signs and Symptoms — Palpitations monitoring. 2026."
@@ -94,82 +196,402 @@ sources:
     claims:
       - id: C1
         text: "All patients presenting with palpitations should have a 12-lead ECG; ambulatory ECG monitoring is the mainstay of evaluation."
+        quote: "PLACEHOLDER — page not fetched in v0.2 (see S_AAFP_PALP_2024/C2 for the fetched ECG recommendation)"
 
   - id: S_CRYER_2009
     citation: "Cryer PE, et al. Evaluation and management of adult hypoglycemic disorders: an Endocrine Society Clinical Practice Guideline. J Clin Endocrinol Metab. 2009;94(3):709-728."
     doi: "10.1210/jc.2008-1410"
     pmid: "19088155"
+    url: "https://pubmed.ncbi.nlm.nih.gov/19088155/"
     type: guideline
     status: verified_primary
     applies_when: "suspected hypoglycemia in adults"
     claims:
       - id: C1
         text: "Evaluate and manage hypoglycemia only when Whipple's triad is documented (symptoms/signs, low plasma glucose, resolution after glucose is raised)."
+        locator: "Abstract, Conclusions"
+        quote: "We recommend evaluation and management of hypoglycemia only in patients in whom Whipple's triad"
+        url: "https://pubmed.ncbi.nlm.nih.gov/19088155/"
+        fetched_on: "2026-12-01"
       - id: C2
         text: "Without diabetes: first pursue clinical clues — drugs, critical illness, hormone deficiency, non-islet-cell tumours."
+        locator: "Abstract, Conclusions"
+        quote: "First, pursue clinical clues to potential hypoglycemic etiologies--drugs, critical illnesses, hormone deficiencies, nonislet cell tumors."
+        url: "https://pubmed.ncbi.nlm.nih.gov/19088155/"
+        fetched_on: "2026-12-01"
       - id: C3
         text: "If endogenous hyperinsulinism is suspected: during hypoglycemia measure plasma glucose, insulin, C-peptide, proinsulin, beta-hydroxybutyrate, circulating oral hypoglycemic agents; also insulin antibodies."
+        locator: "Abstract, Conclusions"
+        quote: "measure plasma glucose, insulin, C-peptide, proinsulin, beta-hydroxybutyrate, and circulating oral hypoglycemic agents during an episode of hypoglycemia and measure insulin antibodies"
+        url: "https://pubmed.ncbi.nlm.nih.gov/19088155/"
+        fetched_on: "2026-12-01"
+      - id: C4
+        text: "Insulin or insulin-secretagogue treatment of diabetes is the most common cause of hypoglycemia."
+        locator: "Abstract, Conclusions"
+        quote: "Insulin or insulin secretagogue treatment of diabetes mellitus is the most common cause of hypoglycemia."
+        url: "https://pubmed.ncbi.nlm.nih.gov/19088155/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_ENDOTEXT_HYPO
-    citation: "Endotext: Hypoglycemia / Non-diabetic hypoglycemia chapters. NCBI Bookshelf NBK279137 and NBK355894."
-    url: "https://www.ncbi.nlm.nih.gov/books/NBK279137/"
+    citation: "Rayas MS, Salehi M. Non-Diabetic Hypoglycemia. In: Endotext [Internet]. NCBI Bookshelf NBK355894. Last update: January 27, 2024. (v0.1 also cited NBK279137.)"
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK355894/"
     type: textbook
     status: verified_secondary
     applies_when: "suspected hypoglycemia"
     claims:
       - id: C1
         text: "Whipple threshold: plasma glucose <55 mg/dL (3.0 mmol/L)."
+        quote: "PLACEHOLDER — NBK355894 (fetched 2026-12-01) mentions <55 mg/dL only as a 72-h fast end-point in men; the Whipple threshold wording was not found"
       - id: C2
         text: "Fasting hypoglycemia = >5 h after last meal; 72-h supervised fast with insulin/C-peptide/glucose every 4-6 h if a spontaneous episode cannot be captured."
+        locator: "Classification table ('Post Prandial Hypoglycemia (within 5 hours from the last meal)') and 'Diagnosis' (72-hour fast)"
+        quote: "The 72-hour fast is usually successful in capturing hypoglycemia in patients with insulinoma"
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK355894/"
+        fetched_on: "2026-12-01"
+      - id: C3
+        text: "Timing of episodes (relation to food, exercise, day vs nocturnal) is critical in the differential diagnosis of hypoglycemia; postprandial hypoglycemia occurs within 5 h of the last meal."
+        locator: "'Clinical evaluation' and classification table"
+        quote: "the details about timing (relationship to food ingestion, physical activities, day versus nocturnal time)"
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK355894/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C4
+        text: "Autonomic hypoglycemic symptoms: adrenergic (palpitation, tremor, anxiety) or cholinergic (sweating, hunger, paresthesia)."
+        locator: "'Physiology' / Table 1 'Symptoms of Hypoglycemia'"
+        quote: "The autonomic (neurogenic) hypoglycemic symptoms can be adrenergic (such as palpitation, tremor, and anxiety) or cholinergic (such as sweating, hunger, and paresthesia)"
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK355894/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C5
+        text: "For prandial (postprandial) hypoglycemia the mixed-meal test is the preferred provocative test."
+        locator: "'Diagnosis' (prandial state)"
+        quote: "the mixed meal test (described below) is the preferred provocative test to diagnose pran"
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK355894/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_DIZON_1999
     citation: "Dizon AM, Kowalyk S, Hoogwerf BJ. Neuroglycopenic and other symptoms in patients with insulinomas. Am J Med. 1999;106(3):307-310."
     doi: "10.1016/s0002-9343(99)00021-2"
     pmid: "10190379"
+    url: "https://pubmed.ncbi.nlm.nih.gov/10190379/"
     type: case_series
     status: verified_primary
     applies_when: "suspected hypoglycemia"
     claims:
       - id: C1
         text: "In 59 insulinoma patients, food ingestion relieved symptoms in 71%; 64% carried a prior neurological diagnosis (often seizure disorder)."
+        locator: "Abstract, Results"
+        quote: "Food ingestion relieved symptoms in 71% of patients; 39% reported weight gain."
+        url: "https://pubmed.ncbi.nlm.nih.gov/10190379/"
+        fetched_on: "2026-12-01"
 
   - id: S_CRASKE_2005
     citation: "Craske MG, Tsao JC. Assessment and treatment of nocturnal panic attacks. Sleep Med Rev. 2005;9(3):173-184."
     doi: "10.1016/j.smrv.2004.11.003"
     pmid: "15893248"
+    url: "https://pubmed.ncbi.nlm.nih.gov/15893248/"
     type: review
     status: verified_primary
     applies_when: "episodes waking the patient from sleep"
     claims:
       - id: C1
         text: "44-71% of patients with panic disorder report at least one nocturnal panic attack."
+        locator: "Abstract"
+        quote: "Nocturnal panic (NP), waking from sleep in a state of panic, is a common occurrence among patients with panic disorder, with 44-71% reporting"
+        url: "https://pubmed.ncbi.nlm.nih.gov/15893248/"
+        fetched_on: "2026-12-01"
       - id: C2
         text: "Nocturnal panic is a non-REM event distinct from sleep terrors, sleep apnea, nightmares; assessment focuses on ruling out other explanations (interview, polysomnography, ambulatory recording)."
+        locator: "Abstract"
+        quote: "NP is a non-REM event that is distinct from sleep terrors, sleep apnea, nightmares or dream-induced arousals."
+        url: "https://pubmed.ncbi.nlm.nih.gov/15893248/"
+        fetched_on: "2026-12-01"
       - id: C3
         text: "CBT has supporting evidence for nocturnal panic; controlled pharmacological evidence is lacking."
+        locator: "Abstract"
+        quote: "Recent evidence supports the efficacy of this approach, however, controlled studies on pharmacological agents in the treatment of NP are lacking."
+        url: "https://pubmed.ncbi.nlm.nih.gov/15893248/"
+        fetched_on: "2026-12-01"
+      - id: C4
+        text: "Assessment of nocturnal panic focuses on ruling out other explanations: interviews, sleep polysomnography and ambulatory sleep recording."
+        locator: "Abstract"
+        quote: "Assessment of NP focuses on ruling out other explanations for NP, with differential diagnosis based on interviews, sleep polysomnography and ambulatory recording of sleep."
+        url: "https://pubmed.ncbi.nlm.nih.gov/15893248/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_KAPUR_2017
     citation: "Kapur VK, et al. Clinical Practice Guideline for Diagnostic Testing for Adult Obstructive Sleep Apnea (AASM). J Clin Sleep Med. 2017;13(3):479-504."
     doi: "10.5664/jcsm.6506"
     pmid: "28162150"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/"
     type: guideline
     status: verified_primary
     applies_when: "clinical concern for OSA after sleep evaluation"
     claims:
       - id: C1
         text: "Questionnaires/prediction tools should not be used to diagnose OSA without PSG or home sleep apnea testing (STRONG)."
+        locator: "Recommendation 1 (abstract)"
+        quote: "clinical tools, questionnaires and prediction algorithms not be used to diagnose OSA in adults, in the absence of polysomnography or home sleep apnea testing"
+        url: "https://pubmed.ncbi.nlm.nih.gov/28162150/"
+        fetched_on: "2026-12-01"
       - id: C2
         text: "PSG or technically adequate HSAT for uncomplicated adults with signs/symptoms of increased risk of moderate-severe OSA (STRONG)."
+        locator: "Recommendation 2 (abstract)"
+        quote: "polysomnography, or home sleep apnea testing with a technically adequate device, be used for the diagnosis of OSA in uncomplicated adult patients"
+        url: "https://pubmed.ncbi.nlm.nih.gov/28162150/"
+        fetched_on: "2026-12-01"
+      - id: C3
+        text: "The clinical evaluation for OSA should pay particular attention to snoring, witnessed apneas, nocturnal choking or gasping, restlessness and excessive sleepiness."
+        locator: "Full text, 'Background' (clinical evaluation)"
+        quote: "The examiner should pay particular attention to observations regarding snoring, witnessed apneas, nocturnal choking or gasping, restlessness, and excessive sleepiness."
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C4
+        text: "Increased risk of moderate-severe OSA = excessive daytime sleepiness plus >=2 of: habitual loud snoring; witnessed apnea or gasping/choking; diagnosed hypertension."
+        locator: "Figure 2 footnote c / Recommendation 2 remarks"
+        quote: "excessive daytime sleepiness and at least two of the following three criteria: habitual loud snoring; witnessed apnea or gasping or choking"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_NRDP_ANXIETY_2017
     citation: "Craske MG, et al. Anxiety disorders. Nat Rev Dis Primers. 2017;3:17024 (author manuscript PMC11009418, Table 1)."
     doi: "10.1038/nrdp.2017.24"
+    url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
     type: review
     status: verified_secondary
     applies_when: "panic-like presentation, medical differential"
     claims:
       - id: C1
         text: "Differential table: hyperthyroidism, pheochromocytoma (plasma metanephrines — second-tier, not routine), cardiac disease (second tier if unclear)."
+        locator: "Table 1 'Differential diagnosis'"
+        quote: "Differential diagnosis is achieved through a detailed medical history and physical examination and, when warranted, specific blood (for example, thyroid-stimulating hormone levels) or other tests"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+      - id: C2
+        text: "Alcohol/substance use disorders (intoxication, withdrawal e.g. from alcohol) can present with panic attacks; evaluate by clinical interview, drug screen if history unreliable."
+        locator: "Table 1, row 'Alcohol and other substance use disorders'"
+        quote: "Clinical interview to determine whether the patient has a history of substance abuse or acute intoxication"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C3
+        text: "Caffeine and other stimulant use can cause panic attacks, palpitations and tremor; evaluate by clinical interview about caffeine/stimulant use or dose increase."
+        locator: "Table 1, row 'Caffeine and other stimulant use'"
+        quote: "Clinical interview to determine whether the patient has a history of caffeine or other stimulant"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C4
+        text: "Hyperthyroidism (heat intolerance, weight loss, tremor, palpitations, ocular signs, panic attacks): measure plasma TSH; routine testing is indicated."
+        locator: "Table 1, row 'Hyperthyroidism'"
+        quote: "Laboratory measurement of plasma thyroid-stimulating hormone; routine testing is indicated because thyroid disorders are relatively common"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C5
+        text: "Pheochromocytoma (diaphoresis, headaches, palpitations, hypertension, panic attacks): plasma metadrenalines or 24-h urine; not routine — consider in second-tier evaluation."
+        locator: "Table 1, row 'Adrenal medullary tumours (pheochromocytoma)'"
+        quote: "Routine testing is not indicated owing to the rarity of these disorders, but testing should be considered in second-tier evaluations"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C6
+        text: "Cardiac disease (angina, MI, arrhythmia) presenting with palpitations or chest pain: electrocardiogram; troponin if acute cardiac-like pain, Holter, cardiology."
+        locator: "Table 1, row 'Cardiac disease'"
+        quote: "Further evaluations can include plasma troponin levels if the patient presents with acute cardiac-like pain, Holter monitoring and cardiology consultation"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C7
+        text: "Epilepsy (complex partial seizures): anxiety with changes in awareness; consider in a second tier if aetiology remains unclear."
+        locator: "Table 1, row 'Epilepsy (complex partial seizures)'"
+        quote: "Anxiety and other emotional symptoms in addition to changes in awareness"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C8
+        text: "Cardiac disease presenting with palpitations or chest pain is evaluated with an electrocardiogram."
+        locator: "Table 1, row 'Cardiac disease'"
+        quote: "Cardiac disease (for example, angina, myocardial infarction or arrhythmia) Palpitations or chest pain Electrocardiogram"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+    todo: "v0.2: full text opened (PMC author manuscript, fetched 2026-12-01). New claims C2-C8 have claim-level status verified_primary. C1 keeps source status verified_secondary."
+
+  - id: S_MSD_PANIC
+    citation: "Barnhill JW. Panic Attacks and Panic Disorder. MSD Manual Professional Edition. Full review Apr 2026; last updated Nov 2026."
+    url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+    type: textbook
+    status: verified_primary
+    applies_when: "panic-like presentation (system scope)"
+    fetched_on: "2026-12-01"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "A panic attack is the sudden onset of intense fear or discomfort with at least 4 of 13 symptoms (incl. palpitations, sweating, trembling, dyspnea, chest pain, dizziness/faintness, fear of dying)."
+        locator: "'Symptoms and Signs' and table 'Symptoms of a Panic Attack'"
+        quote: "A panic attack involves the sudden onset of intense fear or discomfort accompanied by at least 4 of the 13 symptoms"
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C2
+        text: "Diagnosis includes a general medical evaluation to exclude the physiologic effects of a substance or a general medical condition."
+        locator: "'Diagnosis'"
+        quote: "General medical evaluation to exclude physiologic effects of a substance or a general medical condition"
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C3
+        text: "Symptoms must not be better explained by a general medical condition (e.g. hyperthyroidism, acute coronary syndrome) or by substance use or withdrawal."
+        locator: "'Diagnosis'"
+        quote: "not be better explained by a general medical condition (such as hyperthyroidism or an acute coronary syndrome) or by substance use or withdrawal"
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C4
+        text: "Common comorbid medical conditions include cardiac arrhythmias, hyperthyroidism, asthma and COPD."
+        locator: "'Symptoms and Signs'"
+        quote: "Common comorbid medical conditions include cardiac arrhythmias, hyperthyroidism, asthma, and chronic obstructive pulmonary disease (COPD)."
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C5
+        text: "Panic disorder: >=1 attack followed for >=1 month by persistent worry about further attacks/consequences and/or maladaptive behaviour change."
+        locator: "'Diagnosis'"
+        quote: "Persistent worry about having additional panic attacks or worry about their consequences (eg, losing control, going crazy)"
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C6
+        text: "A cluster of chest pain, shortness of breath, sweats and shakes can and often should lead to a general medical evaluation."
+        locator: "'Symptoms and Signs'"
+        quote: "Such a cluster of symptoms can and often should lead to a general medical evaluation"
+        url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_STATPEARLS_PANIC
+    citation: "Cackovic C, Nazir S, Marwaha R. Panic Disorder. In: StatPearls [Internet]. StatPearls Publishing; last update August 6, 2023. NCBI Bookshelf NBK430973 (PMID 28613692)."
+    url: "https://www.ncbi.nlm.nih.gov/books/NBK430973/"
+    pmid: "28613692"
+    type: textbook
+    status: verified_primary
+    applies_when: "panic-like presentation (system scope)"
+    fetched_on: "2026-12-01"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "A panic attack is an abrupt surge of intense fear or discomfort reaching a peak within minutes, with four or more physical symptoms."
+        locator: "'Introduction'"
+        quote: "reaching a peak within minutes. Four or more of a specific set of physical symptoms accompany a panic attack."
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK430973/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C2
+        text: "There are no specific tests to diagnose panic disorder; a thorough examination should rule out an alternative diagnosis."
+        locator: "'Evaluation'"
+        quote: "It is, however, important that healthcare providers perform a thorough examination of the patient to rule out an alternative diagnosis."
+        url: "https://www.ncbi.nlm.nih.gov/books/NBK430973/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_ROYANT_2026
+    citation: "Royant-Parola S. Sleep disturbances in anxiety disorders: State of the art and management. Encephale. 2026;52(3S):S46-S50."
+    doi: "10.1016/j.encep.2026.02.011"
+    pmid: "41963177"
+    url: "https://pubmed.ncbi.nlm.nih.gov/41963177/"
+    type: review
+    status: verified_primary
+    applies_when: "anxious patients with sleep complaints (nocturnal episodes)"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "Sleep complaints in anxious patients may mask other conditions such as nocturnal epilepsy or obstructive sleep apnea."
+        locator: "Abstract"
+        quote: "sleep complaints in anxious patients may mask other conditions such as nocturnal epilepsy or obstructive sleep apnea"
+        url: "https://pubmed.ncbi.nlm.nih.gov/41963177/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C2
+        text: "Distinguishing these conditions needs a detailed sleep history and targeted investigations such as polysomnography or EEG when indicated."
+        locator: "Abstract"
+        quote: "targeted investigations such as polysomnography or EEG when indicated, is essential to distinguish these conditions"
+        url: "https://pubmed.ncbi.nlm.nih.gov/41963177/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_LOPEZ_2023
+    citation: "Lopez R, Micoulaud-Franchi JA, Peter-Derex L, Dauvilliers Y. Nocturnal agitation: From sleep state dissociation to sleep-related dissociative state. Rev Neurol (Paris). 2023;179(7):675-686."
+    doi: "10.1016/j.neurol.2023.07.003"
+    pmid: "37625976"
+    url: "https://pubmed.ncbi.nlm.nih.gov/37625976/"
+    type: review
+    status: verified_primary
+    applies_when: "nocturnal episodes"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "NREM parasomnia episodes (sleepwalking, sleep terror, confusional arousals) generally occur 30 min to 3 h after sleep onset and are usually short."
+        locator: "Abstract"
+        quote: "Parasomniac episodes generally occur 30minutes to three hours after sleep-onset, they are usually short"
+        url: "https://pubmed.ncbi.nlm.nih.gov/37625976/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C2
+        text: "NREM parasomnia episodes involve non-stereotyped, clumsy behaviours with frequent amnesia."
+        locator: "Abstract"
+        quote: "involve non-stereotyped, clumsy behaviors with frequent amnesia"
+        url: "https://pubmed.ncbi.nlm.nih.gov/37625976/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_MAINIERI_2023
+    citation: "Mainieri G, et al. Diagnosis and Management of NREM Sleep Parasomnias in Children and Adults. Diagnostics (Basel). 2023;13(7):1261."
+    doi: "10.3390/diagnostics13071261"
+    pmid: "37046480"
+    url: "https://pubmed.ncbi.nlm.nih.gov/37046480/"
+    type: review
+    status: verified_primary
+    applies_when: "suspected NREM parasomnia"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "Video-polysomnography and home-video recordings have a role in the diagnostic work-up of disorders of arousal."
+        locator: "Abstract"
+        quote: "encourage the role of video-polysomnography and home-video recordings in the diagnostic and treatment work-up"
+        url: "https://pubmed.ncbi.nlm.nih.gov/37046480/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_LENDERS_2014
+    citation: "Lenders JW, et al. Pheochromocytoma and paraganglioma: an Endocrine Society clinical practice guideline. J Clin Endocrinol Metab. 2014;99(6):1915-1942."
+    doi: "10.1210/jc.2014-1498"
+    pmid: "24893135"
+    url: "https://pubmed.ncbi.nlm.nih.gov/24893135/"
+    type: guideline
+    status: verified_primary
+    applies_when: "suspected pheochromocytoma/paraganglioma"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "Initial biochemical testing for PPGL should be plasma free or urinary fractionated metanephrines; all positive results require follow-up."
+        locator: "Abstract, Conclusions"
+        quote: "initial biochemical testing for PPGLs should include measurements of plasma free or urinary fractionated metanephrines"
+        url: "https://pubmed.ncbi.nlm.nih.gov/24893135/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
 
   - id: S_AHA_PE_2026
     citation: "2026 AHA/ACC/ACCP/ACEP/CHEST/SCAI/SHM/SIR/SVM/SVN Guideline for the Evaluation and Management of Acute Pulmonary Embolism in Adults. Circulation. 2026;153(12):e977-e1051."
@@ -188,5 +610,6 @@ sources:
 
 # NOT VERIFIED — claims from other LLM answers. Do not cite until checked:
 #   - "Claude Haiku 5.5 pricing $0.10/$0.50 per M tokens" -> check provider pricing page before the event
-#   - "NICE CG113 reviewed Sept 2026, update needed" -> NICE update page shows an April 2026 change; the Sept claim is unconfirmed
-#   - "NICE CG109 recommendation 1.1.4.2" -> section number unconfirmed
+#   - "NICE CG113 reviewed Sept 2026, update needed" -> the CG113 page fetched 2026-12-01 says 'Last updated: 15 June 2020'
+# Fetched but not used as a claim (no usable sentence in the abstract): ATA 2016 hyperthyroidism guideline
+#   (Ross DS et al., Thyroid 2016;26:1343-1421, PMID 27521067) — TSH testing is cited from S_NRDP_ANXIETY_2017/C4 instead.

@@ -11,7 +11,7 @@ from typing import Optional
 
 from ..kb import KB, Action, Finding
 from ..textnorm import find_all, has_persian, normalize, to_ascii_digits, tokens
-from .schema import ExtractedFinding, ExtractionResult
+from .schema import ExtractedFinding, ExtractionResult, allowed_ids
 
 NEG_BEFORE = {"اصلا", "هیچ", "هیچوقت", "هرگز", "بدون", "نه",
               "not", "no", "never", "didn", "don", "without", "nor", "t",
@@ -29,7 +29,7 @@ UNSURE = ["مطمئن نیستم", "شاید", "فکر کنم", "not sure", "uns
 DONT_KNOW = ["نمیدونم", "نمیدانم", "یادم نیست", "خبر ندارم", "don't know", "dont know", "do not know",
              "don't remember", "dont remember", "no idea", "nemidoonam", "nemidunam", "nemidanam", "yadam nist"]
 
-_CLAUSE_SPLIT = re.compile(r"[،,.;؛!?؟\n]|(?=\b(?:ولی|اما|فقط|but|only|vali|faghat)\b)")
+_CLAUSE_SPLIT = re.compile(r"[،,;؛!?؟\n]|\.(?!\d)|(?<!\d)\.|(?=\b(?:ولی|اما|فقط|but|only|vali|faghat)\b)")
 
 COUNT_RE = re.compile(r"(?P<n>\d+)[\s‌]*(?P<u>بار|شب|دفعه|times?|nights?|episodes?|bar|shab|dafe)\b", re.I)
 DURATION_RE = re.compile(r"(?P<n>\d+)[\s‌]*(?P<u>روز|هفته|ماه|days?|weeks?|months?|rooz|ruz|hafte|mah)\b", re.I)
@@ -113,6 +113,11 @@ class MockExtractor:
         self._numeric_patterns(text, found, clauses, mapped_clauses)
 
         unmapped = [text[a:b].strip() for (a, b) in clauses if (a, b) not in mapped_clauses]
+        if action is not None:
+            # same closed vocabulary as the LLM path: an answer may only set what the action updates (+ demographics)
+            allowed = set(allowed_ids(self.kb, action))
+            unmapped += [f.span for f in found.values() if f.id not in allowed and f.span]
+            found = {k: v for k, v in found.items() if k in allowed}
         return ExtractionResult(findings=list(found.values()), unmapped=unmapped, extractor=self.name)
 
     # ------------------------------------------------------------------ helpers

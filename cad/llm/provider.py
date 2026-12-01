@@ -79,10 +79,13 @@ class Usage:
 
 
 class CostMeter:
-    def __init__(self, model: str, prices: dict, cap_usd: float, allow_unpriced: bool):
+    def __init__(self, model: str, prices: dict, cap_usd: float, allow_unpriced: bool,
+                 max_total_tokens: Optional[int] = None):
         p = (prices or {}).get(model) or {}
         self.price_in, self.price_out = p.get("input"), p.get("output")
         self.cap = cap_usd
+        # hard token budget per run: enforced even when the model is unpriced (--allow-unpriced)
+        self.max_total_tokens = int(max_total_tokens) if max_total_tokens else None
         self.usage = Usage(priced=self.price_in is not None and self.price_out is not None)
         if not self.usage.priced and not allow_unpriced:
             raise ProviderError(
@@ -94,7 +97,14 @@ class CostMeter:
             return 0.0
         return tin / 1e6 * self.price_in + tout / 1e6 * self.price_out
 
+    @property
+    def total_tokens(self) -> int:
+        return self.usage.input_tokens + self.usage.output_tokens
+
     def check(self, est_in: int, est_out: int):
+        if self.max_total_tokens is not None and self.total_tokens + est_in + est_out > self.max_total_tokens:
+            raise CostCapExceeded(f"token budget: projected {self.total_tokens + est_in + est_out} tokens would "
+                                  f"exceed max_total_tokens={self.max_total_tokens}")
         projected = self.usage.cost_usd + self.cost(est_in, est_out)
         if projected > self.cap:
             raise CostCapExceeded(f"projected cost ${projected:.4f} would exceed the cap ${self.cap:.2f}")
@@ -108,6 +118,9 @@ class CostMeter:
         self.usage.log.append({"input_tokens": tin, "output_tokens": tout, "cost_usd": round(c, 6)})
         if self.usage.cost_usd > self.cap:
             raise CostCapExceeded(f"cost ${self.usage.cost_usd:.4f} exceeded the cap ${self.cap:.2f}")
+        if self.max_total_tokens is not None and self.total_tokens > self.max_total_tokens:
+            raise CostCapExceeded(f"token budget: {self.total_tokens} tokens exceeded "
+                                  f"max_total_tokens={self.max_total_tokens}")
 
 
 # ---------------------------------------------------------------- providers

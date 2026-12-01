@@ -1,6 +1,6 @@
 """Run every vignette with scripted judge answers and print per-item traces for physician scoring.
 
-    python eval/run_eval.py --mock-llm [--kb-lenient] [--only official_case]
+    python eval/run_eval.py --mock-llm [--only official_case]
 
 Vignettes whose statement is still PLACEHOLDER are skipped (listed at the end).
 Scoring sheet: each DDx item -2..+2, plan /10 — filled by the physician (blind first: score from the
@@ -22,7 +22,7 @@ from cad.i18n import tr  # noqa: E402
 from cad.kb import KBError, is_placeholder, load_kb  # noqa: E402
 from cad.llm.mock import MockExtractor  # noqa: E402
 from cad.report import render  # noqa: E402
-from cad.session import ScriptedAnswers, run_session  # noqa: E402
+from cad.session import ScriptedAnswers, normalize_intake, prefill_intake, run_session  # noqa: E402
 
 
 def trace_text(line) -> str:
@@ -42,7 +42,7 @@ def main(argv=None) -> int:
             pass
     ap = argparse.ArgumentParser()
     ap.add_argument("--mock-llm", action="store_true", help="required for now (LLM eval: run `python -m cad --answers`)")
-    ap.add_argument("--kb-lenient", action="store_true")
+    ap.add_argument("--kb-lenient", action="store_true", help=argparse.SUPPRESS)  # legacy, not needed
     ap.add_argument("--only")
     ap.add_argument("--vignettes", default=str(ROOT / "eval" / "vignettes"))
     ap.add_argument("--runs-dir", default=str(ROOT / "runs" / "eval"))
@@ -66,12 +66,17 @@ def main(argv=None) -> int:
             skipped.append(v.get("id", p.stem))
             continue
         print(f"\n######## {v['id']} ({p.name}) ########")
-        run = run_session(kb, cfg, MockExtractor(kb), v["statement"],
+        ext = MockExtractor(kb)
+        sx = ext.extract(v["statement"], v.get("lang") or "en")
+        intake = prefill_intake(sx)
+        intake.update(normalize_intake(v.get("intake")))
+        run = run_session(kb, cfg, ext, v["statement"],
                           ScriptedAnswers(v.get("answers") or {}, v.get("default_answer", "don't know")),
-                          lang=v.get("lang"))
+                          lang=v.get("lang"), statement_extraction=sx.model_dump(), intake=intake)
         out = render(kb, run, cfg, "mock-rule-based", runs_dir=args.runs_dir)
         ctx = out["context"]
         lang = run.lang
+        print(f"category: {v.get('category')}  |  intake: {run.intake}")
         print(f"stop: {run.stop_reason}  |  actions: {[s.action_id for s in run.steps]}  |  report: {out['dir']}")
         print("\nDDx (physician score each item -2..+2):")
         for d in ctx["ddx"]:

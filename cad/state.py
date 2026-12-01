@@ -11,7 +11,7 @@ from typing import Any, Literal, Optional
 
 State = Literal["present", "absent", "unknown"]
 Certainty = Literal["explicit", "uncertain"]
-Origin = Literal["statement", "answer", "exam", "lab", "simulated"]
+Origin = Literal["statement", "intake", "answer", "exam", "lab", "simulated"]
 
 
 @dataclass
@@ -27,6 +27,7 @@ class Observation:
     action_id: Optional[str] = None
     question: Optional[str] = None
     answer: Optional[str] = None
+    gloss_en: Optional[str] = None        # English meaning of a non-English span (display only)
 
     def to_dict(self) -> dict:
         return asdict(self)

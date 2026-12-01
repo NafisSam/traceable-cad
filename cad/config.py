@@ -7,7 +7,8 @@ import yaml
 REPO = Path(__file__).resolve().parent.parent
 
 DEFAULTS = {
-    "engine_version": "0.1.0", "max_actions": 5, "cost_cap_usd": 3.0,
+    "engine_version": "0.1.0", "max_actions": 5, "cost_cap_usd": 3.0, "max_total_tokens": 200000,
+    "default_case": {"statement": "", "age": None, "sex": None, "lang": "auto"},
     "selector": {"mapping_confidence": {"history": 0.9, "exam": 1.0, "lab": 1.0},
                  "burden": {"low": 0.1, "medium": 0.3, "high": 0.6}, "lab_default_burden": "medium"},
     "llm": {"default_models": {"anthropic": "claude-haiku-5-5", "openrouter": None},

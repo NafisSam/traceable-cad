@@ -16,7 +16,7 @@ VIGNETTE = ROOT / "eval" / "vignettes" / "official_case.yaml"
 
 
 def _run(tmp_path):
-    kb = load_kb(ROOT / "kb", lenient=True)
+    kb = load_kb(ROOT / "kb")
     cfg = load_config()
     v = yaml.safe_load(VIGNETTE.read_text(encoding="utf-8"))
     run = run_session(kb, cfg, MockExtractor(kb), v["statement"],

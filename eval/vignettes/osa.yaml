@@ -1,0 +1,21 @@
+# Scripted judge vignette (CLI/eval only — the UI/API never uses scripted answers).
+# Statement and answers are synthetic test inputs written by the AI build (status: ai_draft);
+# `expected` is PLACEHOLDER: the physician scores blind first, then fills it.
+id: osa
+status: ai_draft
+category: obstructive sleep apnea
+lang: en
+statement: I wake up at night gasping and scared.
+intake:
+  age: 47
+  sex: male
+answers:
+  A_H_SNORING: yes, very loud
+  A_H_WITNESSED_APNEA: yes, my wife says I stop breathing
+  A_H_DAYTIME_SLEEPINESS: yes, I fall asleep at work
+  A_H_DREAD: 'yes'
+  A_H_SUBSTANCE_USE: 'no'
+default_answer: I don't know
+expected:
+  ddx: PLACEHOLDER — physician to fill
+  plan: PLACEHOLDER — physician to fill

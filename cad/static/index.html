@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Traceable CAD</title>
+<style>
+:root { --bg:#f7f7f4; --fg:#1d1f21; --muted:#6b6f75; --line:#dcdcd6; --card:#ffffff; --code:#efefe9;
+        --accent:#2457a6; --ok:#1f7a4d; --bad:#b3261e; --warn:#9a6700; --banner:#eef3fb; }
+@media (prefers-color-scheme: dark) { :root { --bg:#15171a; --fg:#e7e7e3; --muted:#9a9ea5; --line:#33363b;
+        --card:#1e2125; --code:#262a2f; --accent:#7fa8f0; --ok:#5cc28f; --bad:#ff8a80; --warn:#e0b84f; --banner:#1b2533; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 "Vazirmatn", system-ui, "Segoe UI", Tahoma, sans-serif; overflow-wrap:anywhere; }
+header { display:flex; gap:12px; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--line); }
+header h1 { font-size:17px; margin:0; }
+.badge { font-size:12px; border:1px solid var(--line); border-radius:999px; padding:2px 10px; color:var(--muted); white-space:nowrap; }
+.badge.mock { color:var(--warn); border-color:var(--warn); } .badge.llm { color:var(--ok); border-color:var(--ok); }
+#case { position:sticky; top:0; z-index:5; background:var(--banner); border-bottom:1px solid var(--line); padding:10px 16px; }
+#case .lbl { font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--accent); }
+#case .stmt { font-size:15px; margin:2px 0; unicode-bidi:plaintext; }
+#case .meta { font-size:13px; color:var(--muted); display:flex; gap:14px; flex-wrap:wrap; align-items:center; }
+a, .link { color:var(--accent); cursor:pointer; text-decoration:underline; background:none; border:0; padding:0; font:inherit; }
+main { max-width:1100px; margin:0 auto; padding:16px; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:12px 14px; margin:10px 0; }
+.muted { color:var(--muted); font-size:13px; } .ok { color:var(--ok); } .bad { color:var(--bad); } .warn { color:var(--warn); }
+.tag { font-size:12px; border:1px solid var(--line); border-radius:4px; padding:0 5px; white-space:nowrap; }
+.tag.draft { color:var(--warn); border-color:var(--warn); }
+code { background:var(--code); border-radius:3px; padding:0 4px; font-size:13px; direction:ltr; unicode-bidi:embed; }
+button.primary { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 18px; font:inherit; cursor:pointer; }
+button.primary:disabled { opacity:.5; cursor:default; }
+button.ghost { background:none; border:1px solid var(--line); color:var(--fg); border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+textarea, input, select { font:inherit; color:var(--fg); background:var(--card); border:1px solid var(--line); border-radius:6px; padding:6px 8px; width:100%; }
+textarea { min-height:70px; unicode-bidi:plaintext; }
+label { display:block; font-size:13px; color:var(--muted); margin-top:8px; }
+.row { display:flex; gap:12px; flex-wrap:wrap; } .row > * { flex:1 1 140px; }
+.grid { display:grid; grid-template-columns: minmax(0,1.6fr) minmax(0,1fr); gap:16px; }
+@media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+.q { font-size:18px; margin:6px 0 10px; unicode-bidi:plaintext; }
+.counter { font-weight:700; } .phase { font-size:12px; border-radius:4px; padding:1px 6px; background:var(--code); }
+table { border-collapse:collapse; width:100%; } td, th { border-bottom:1px solid var(--line); padding:6px; text-align:start; vertical-align:top; }
+th { font-size:13px; color:var(--muted); font-weight:600; }
+.st-present { color:var(--ok); font-weight:600; } .st-absent { color:var(--bad); font-weight:600; } .st-unknown { color:var(--muted); }
+details summary { cursor:pointer; color:var(--muted); font-size:13px; }
+.chain { border-inline-start:3px solid var(--line); padding-inline-start:10px; margin:6px 0; }
+.chain ul { margin:4px 0; padding-inline-start:18px; }
+h2 { font-size:16px; margin:22px 0 6px; border-bottom:1px solid var(--line); padding-bottom:4px; }
+.prio { font-weight:700; font-size:17px; }
+.hidden { display:none !important; }
+.err { color:var(--bad); margin:8px 0; }
+#modal { position:fixed; inset:0; background:rgba(0,0,0,.45); display:flex; align-items:center; justify-content:center; z-index:20; padding:16px; }
+#modal .box { background:var(--card); color:var(--fg); max-width:760px; width:100%; max-height:85vh; overflow:auto; border-radius:10px; padding:16px; border:1px solid var(--line); }
+pre { white-space:pre-wrap; background:var(--code); padding:8px; border-radius:6px; font-size:13px; }
+.downloads a { margin-inline-end:12px; }
+.history div { font-size:13px; margin:3px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1 id="t-title">Traceable CAD</h1>
+  <span id="provider" class="badge">…</span>
+</header>
+
+<section id="case">
+  <div class="lbl" id="t-case">Case</div>
+  <div class="stmt" id="case-stmt" dir="auto">…</div>
+  <div class="meta">
+    <span><span id="t-age">Age</span>: <b id="case-age">–</b></span>
+    <span><span id="t-sex">Sex</span>: <b id="case-sex">–</b></span>
+    <span><span id="t-lang">Language</span>: <b id="case-lang">–</b></span>
+    <button class="link" id="change-case">Use a different case</button>
+  </div>
+</section>
+
+<main>
+  <!-- START -->
+  <section id="screen-start">
+    <div id="case-form" class="card hidden">
+      <b>Different case</b>
+      <label for="f-stmt">Patient statement</label>
+      <textarea id="f-stmt" dir="auto"></textarea>
+      <div><button class="link" id="f-prefill">Prefill age / sex from the statement (extractor)</button> <span id="f-prefill-msg" class="muted"></span></div>
+      <div class="row">
+        <div><label for="f-age">Age (required)</label><input id="f-age" type="number" min="0" max="120"></div>
+        <div><label for="f-sex">Sex (required)</label>
+          <select id="f-sex"><option value="">—</option><option>female</option><option>male</option><option>other</option></select></div>
+        <div><label for="f-lang">Language</label>
+          <select id="f-lang"><option value="auto">auto</option><option value="fa">fa</option><option value="en">en</option></select></div>
+      </div>
+      <div style="margin-top:10px" class="row"><button class="primary" id="f-save" style="flex:0 0 auto">Use this case</button>
+        <button class="ghost" id="f-cancel" style="flex:0 0 auto">Cancel</button></div>
+    </div>
+    <div class="card">
+      <p id="t-intro">The system asks up to <b id="max-a">5</b> questions about the case above. You play the patient: type every answer yourself. The system never answers on its own.</p>
+      <button class="primary" id="start">Start interview</button>
+      <div class="err" id="start-err"></div>
+    </div>
+  </section>
+
+  <!-- INTERVIEW -->
+  <section id="screen-interview" class="hidden">
+    <div class="grid">
+      <div>
+        <div class="card">
+          <div><span class="counter" id="counter">Q 1/5</span> · <span class="phase" id="phase">core</span> <span class="tag" id="qtype"></span></div>
+          <div class="q" id="question" dir="auto"></div>
+          <textarea id="answer" dir="auto" placeholder="Type the patient's answer…"></textarea>
+          <div style="margin-top:8px"><button class="primary" id="send">Send</button> <span class="muted" id="send-msg"></span></div>
+          <div class="err" id="ans-err"></div>
+          <details id="why" style="margin-top:10px"><summary>Why this question?</summary><div id="why-body"></div></details>
+        </div>
+        <div class="card history" id="history"></div>
+      </div>
+      <aside class="card">
+        <b>Findings ledger</b> <span class="muted">(present / absent / unknown)</span>
+        <table><thead><tr><th>finding</th><th>state</th><th>patient words</th></tr></thead><tbody id="ledger"></tbody></table>
+      </aside>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="screen-result" class="hidden">
+    <div class="card">
+      <div><b>Stop reason:</b> <span id="stop"></span></div>
+      <ul id="phases" class="muted"></ul>
+      <div class="downloads" id="downloads"></div>
+      <div style="margin-top:8px"><button class="ghost" id="new-case">New case</button></div>
+    </div>
+    <div id="res-pathways"></div>
+    <h2>Differential diagnosis</h2>
+    <div id="res-ddx"></div>
+    <h2>Conditional plan</h2>
+    <div id="res-plan"></div>
+    <h2>Safety-net (patient)</h2>
+    <div id="res-sn"></div>
+    <h2>Unexplained findings — needs clinician review</h2>
+    <div id="res-unexplained"></div>
+    <h2>Lines dropped by the audit gate</h2>
+    <div id="res-dropped"></div>
+    <h2>Uncertainty ledger</h2>
+    <div id="res-ledger"></div>
+    <h2>Pipeline log</h2>
+    <div id="res-steps"><span class="muted">—</span></div>
+  </section>
+</main>
+
+<div id="modal" class="hidden"><div class="box"><div style="text-align:end"><button class="ghost" id="modal-close">✕</button></div><div id="modal-body"></div></div></div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let CFG = null, CASE = null, SID = null, LANG = "en";
+
+const FA = { "Case":"مورد", "Age":"سن", "Sex":"جنس", "Language":"زبان", "Start interview":"شروع مصاحبه", "Send":"ارسال",
+  "Why this question?":"چرا این پرسش؟", "Use a different case":"استفاده از مورد دیگر", "New case":"مورد جدید" };
+const t = (s) => (LANG === "fa" && FA[s]) ? FA[s] : s;
+
+async function api(path, opts) {
+  const r = await fetch(path, opts ? {method: opts.method || "POST", headers: {"content-type": "application/json"},
+                                      body: JSON.stringify(opts.body)} : undefined);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : JSON.stringify(j.detail || j));
+  return j;
+}
+
+function show(screen) {
+  for (const s of ["start", "interview", "result"]) $("screen-" + s).classList.toggle("hidden", s !== screen);
+}
+
+function detectLang(text) { return /[؀-ۿ]/.test(text) ? "fa" : "en"; }
+
+function setDir(lang) {
+  LANG = lang;
+  document.documentElement.lang = lang;
+  document.documentElement.dir = lang === "fa" ? "rtl" : "ltr";
+  $("t-case").textContent = t("Case"); $("t-age").textContent = t("Age"); $("t-sex").textContent = t("Sex");
+  $("t-lang").textContent = t("Language"); $("start").textContent = t("Start interview"); $("send").textContent = t("Send");
+  $("change-case").textContent = t("Use a different case"); $("new-case").textContent = t("New case");
+  $("why").querySelector("summary").textContent = t("Why this question?");
+}
+
+function renderCase() {
+  $("case-stmt").textContent = CASE.statement || "—";
+  $("case-age").textContent = CASE.age ?? "—";
+  $("case-sex").textContent = CASE.sex || "—";
+  $("case-lang").textContent = CASE.lang || "auto";
+  setDir(CASE.lang && CASE.lang !== "auto" ? CASE.lang : detectLang(CASE.statement || ""));
+}
+
+async function init() {
+  CFG = await api("/config");
+  CASE = Object.assign({}, CFG.default_case);
+  $("max-a").textContent = CFG.max_actions;
+  const p = $("provider");
+  p.textContent = CFG.provider.startsWith("mock") ? "mock extractor (no LLM)" : "LLM: " + CFG.provider;
+  p.className = "badge " + (CFG.provider.startsWith("mock") ? "mock" : "llm");
+  renderCase();
+  show("start");
+}
+
+// ---------- case editing (only from the start screen; mid-interview it abandons the interview)
+$("change-case").onclick = () => {
+  if (SID && !confirm("Replace the case? The current interview will be discarded.")) return;
+  SID = null;
+  $("f-stmt").value = CASE.statement || ""; $("f-age").value = CASE.age ?? ""; $("f-sex").value = CASE.sex || "";
+  $("f-lang").value = CASE.lang || "auto";
+  $("case-form").classList.remove("hidden");
+  show("start");
+};
+$("f-cancel").onclick = () => $("case-form").classList.add("hidden");
+$("f-prefill").onclick = async () => {
+  $("f-prefill-msg").textContent = "…";
+  try {
+    const r = await api("/prefill", {body: {statement: $("f-stmt").value, lang: $("f-lang").value}});
+    if (r.intake.age != null) $("f-age").value = r.intake.age;
+    if (r.intake.sex) $("f-sex").value = r.intake.sex;
+    $("f-prefill-msg").textContent = "found: " + (JSON.stringify(r.intake) || "{}") + " — check and correct.";
+  } catch (e) { $("f-prefill-msg").textContent = e.message; }
+};
+$("f-save").onclick = () => {
+  const age = $("f-age").value, sex = $("f-sex").value, st = $("f-stmt").value.trim();
+  if (!st || age === "" || !sex) { alert("Statement, age and sex are required."); return; }
+  CASE = {statement: st, age: parseInt(age, 10), sex: sex, lang: $("f-lang").value};
+  $("case-form").classList.add("hidden");
+  renderCase();
+};
+
+// ---------- interview
+$("start").onclick = async () => {
+  $("start-err").textContent = "";
+  if (!CASE.statement || CASE.age == null || !CASE.sex) { $("start-err").textContent = "The case needs a statement, age and sex."; return; }
+  $("start").disabled = true;
+  try {
+    const r = await api("/sessions", {body: {statement: CASE.statement, age: CASE.age, sex: CASE.sex, lang: CASE.lang || "auto"}});
+    SID = r.session_id; setDir(r.lang); render(r);
+  } catch (e) { $("start-err").textContent = e.message; }
+  $("start").disabled = false;
+};
+
+async function send() {
+  const a = $("answer").value.trim();
+  if (!a) return;
+  $("send").disabled = true; $("ans-err").textContent = ""; $("send-msg").textContent = "…";
+  try { render(await api(`/sessions/${SID}/answer`, {body: {answer: a}})); $("answer").value = ""; }
+  catch (e) { $("ans-err").textContent = e.message; }
+  $("send").disabled = false; $("send-msg").textContent = "";
+}
+$("send").onclick = send;
+$("answer").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) send(); });
+
+function srcLink(ref) {
+  if (!ref) return "";
+  const sid = String(ref).split("/")[0];
+  return `<button class="link" onclick="openSource('${esc(sid)}')"><code>${esc(ref)}</code></button>`;
+}
+
+function renderLedger(findings) {
+  $("ledger").innerHTML = findings.map(f => {
+    const v = f.value != null && f.value !== "" ? ` (${esc(f.value)})` : "";
+    const unc = f.certainty === "uncertain" ? ' <span class="warn">uncertain</span>' : "";
+    const span = f.span ? `«<span dir="auto">${esc(f.span)}</span>»` + (f.gloss_en ? ` <span class="muted">= ${esc(f.gloss_en)}</span>` : "")
+               + ` <span class="muted">[${esc(f.origin)}${f.action_idx ? " Q" + f.action_idx : ""}]</span>` : "";
+    return `<tr><td><code>${esc(f.finding)}</code></td><td class="st-${esc(f.state)}">${esc(f.state)}${v}${unc}</td><td>${span}</td></tr>`;
+  }).join("");
+}
+
+function renderHistory(steps) {
+  $("history").innerHTML = steps.length ? steps.map(s =>
+    `<div><b>Q${s.idx}</b> <span class="phase">${esc(s.phase || "")}</span> ${esc(s.question)} → «<span dir="auto">${esc(s.answer)}</span>»</div>`).join("")
+    : '<span class="muted">No answers yet.</span>';
+}
+
+function cand(c) {
+  return `<code>${esc(c.action_id)}</code> <span class="phase">${esc(c.phase)}</span> U=${c.U} (D=${c.D} × A=${c.A} × C=${c.C} − B=${c.B})`
+       + (c.always_ask ? ' <span class="tag">always_ask</span>' : "") + `<div class="muted">${esc(c.reason)}</div>`;
+}
+
+function render(r) {
+  renderLedger(r.findings || []);
+  renderHistory(r.steps || []);
+  if (!r.done) {
+    const q = r.question, sel = q.selection;
+    show("interview");
+    $("counter").textContent = `Q ${q.index}/${r.max_actions}`;
+    $("phase").textContent = q.phase;
+    $("qtype").textContent = q.type;
+    $("question").textContent = q.text;
+    $("why-body").innerHTML =
+      `<div><b>chosen:</b> ${cand(sel.chosen)}</div><div class="muted">${esc(sel.phase_reason)}</div>`
+      + `<div><b>source:</b> ${srcLink(q.source) || '<span class="muted">none</span>'}</div>`
+      + `<div><b>rejected:</b></div><ul>` + (sel.rejected.length ? sel.rejected.map(c => `<li>${cand(c)}</li>`).join("") : "<li class='muted'>none</li>") + "</ul>"
+      + (sel.chosen.changes && sel.chosen.changes.length ? `<div><b>answers that would change the decision:</b></div><ul>`
+         + sel.chosen.changes.map(ch => `<li><code>${esc(ch.answer)}</code>: ${esc(ch.changes.join("; "))}</li>`).join("") + "</ul>" : "");
+    $("answer").focus();
+    return;
+  }
+  renderResult(r.result);
+}
+
+// ---------- traces
+function evidence(e) {
+  const v = e.value != null ? ` (${esc(e.value)})` : "";
+  const q = e.action_idx ? ` <span class="muted">[Q${e.action_idx} ${esc(e.action_id)}: ${esc(e.question)} → ${esc(e.answer)}]</span>`
+                         : ` <span class="muted">[${esc(e.origin)}]</span>`;
+  return `<li><code>${esc(e.finding_id)}</code> = ${esc(e.state)}${v}${e.certainty === "uncertain" ? ' <span class="warn">uncertain</span>' : ""} ← «<b dir="auto">${esc(e.span)}</b>»${e.gloss_en ? ` <span class="muted">= ${esc(e.gloss_en)}</span>` : ""}${q}</li>`;
+}
+function citation(c) {
+  const ap = c.applicability_unknown ? '<span class="warn">applicability unknown</span>'
+           : (c.applicable ? '<span class="ok">applicable</span>' : '<span class="bad">NOT applicable</span>');
+  const draft = c.review_status === "ai_draft" ? ' <span class="tag draft">AI-drafted, pending physician review</span>' : "";
+  return `<li>${srcLink(c.ref)}${c.claim_text ? " — " + esc(c.claim_text) : ""}${c.locator ? ` <span class="muted">(${esc(c.locator)})</span>` : ""}
+          <span class="tag">${esc(c.status)}</span> ${ap}${draft} <span class="muted">${esc(c.applicability_note)}</span></li>`;
+}
+function chain(ch) {
+  return `<div class="chain"><div><b>${esc(ch.link)}</b> <span class="muted">[${esc(ch.link_kind)}]</span> <code>${esc(ch.condition)}</code></div>`
+    + (ch.evidence.length ? `<ul>${ch.evidence.map(evidence).join("")}</ul>` : "")
+    + (ch.citations.length ? `<ul>${ch.citations.map(citation).join("")}</ul>` : '<div class="bad">no citation</div>')
+    + ch.notes.map(n => `<div class="muted">note: ${esc(n)}</div>`).join("")
+    + ch.upstream.map(u => `<div style="margin-inline-start:12px">↳ ${chain(u)}</div>`).join("") + "</div>";
+}
+function trace(line) {
+  return `<details><summary>Trace</summary>${line.chains.map(chain).join("")}</details>`;
+}
+function hasDraft(line) {
+  const walk = (ch) => ch.citations.some(c => c.review_status === "ai_draft") || ch.notes.some(n => n.includes("ai_draft")) || ch.upstream.some(walk);
+  return line.chains.some(walk);
+}
+function draftBadge(line) { return hasDraft(line) ? ' <span class="tag draft">AI-drafted, pending physician review</span>' : ""; }
+function tx(v) { if (v == null) return ""; if (typeof v === "object") return v[LANG] || v.en || Object.values(v)[0] || ""; return String(v); }
+
+function renderResult(res) {
+  show("result");
+  $("stop").textContent = res.stop_reason;
+  $("phases").innerHTML = Object.entries(res.phases || {}).map(([p, v]) => `<li><code>${esc(p)}</code>: ${esc(v.status)} — ${esc(v.detail)}</li>`).join("");
+  $("downloads").innerHTML = "<b>Download:</b> " + ["report.html", "transcript.json", "steps.jsonl", "manifest.json"].map(f =>
+    (res.files || []).includes(f) ? `<a href="/sessions/${SID}/files/${f}" download="${f}">${f}</a>` : `<span class="muted">${f} (n/a)</span>`).join(" ");
+  $("res-pathways").innerHTML = res.pathways.length ? "<h2>Safety pathways</h2>" + res.pathways.map(p =>
+    `<div class="card"><b class="bad">${esc(p.id)}</b>${draftBadge(p)}${trace(p)}</div>`).join("") : "";
+  $("res-ddx").innerHTML = res.ddx.length ? `<table><thead><tr><th>priority</th><th>hypothesis</th><th>urgency</th><th>for / against</th><th>prove</th><th>rule out</th></tr></thead><tbody>`
+    + res.ddx.map(d => {
+      const h = d.line.data;
+      const fa = d["for"].map(x => `<div class="ok">+ <code>${esc(x.data.rule)}</code> ${x.data.delta > 0 ? "+" : ""}${x.data.delta}${trace(x)}</div>`).join("")
+               + d.against.map(x => `<div class="bad">− <code>${esc(x.data.rule)}</code> ${x.data.delta}${trace(x)}</div>`).join("");
+      const prove = (h.prove || []).map(p => `<div>${esc(tx(p.how))} ${srcLink(p.source)}</div>`).join("");
+      const ro = (h.rule_out_items || []).length ? h.rule_out_items.map(p => `<div>${esc(tx(p.how))} ${srcLink(p.source)}</div>`).join("") : esc(tx(h.rule_out));
+      return `<tr><td class="prio">${h.priority > 0 ? "+" : ""}${h.priority}</td><td><b>${esc(tx(h.display))}</b> <code>${esc(d.line.id)}</code>${draftBadge(d.line)}${trace(d.line)}</td>
+        <td>${esc(h.urgency)}</td><td>${fa || '<span class="muted">—</span>'}</td><td>${prove}</td><td>${ro}<div class="muted">${esc(tx(h.rule_out_limits))}</div></td></tr>`;
+    }).join("") + "</tbody></table>" : '<div class="muted">none</div>';
+  $("res-plan").innerHTML = res.plan.length ? res.plan.map(p => {
+    const d = p.data;
+    return `<div class="card"><span class="tag">${esc(d.order)}</span> <code>${esc(p.id)}</code> ${esc(tx(d.do))}${draftBadge(p)}`
+      + (d.branches || []).map(b => `<div style="margin-inline-start:16px">↳ <b>IF</b> ${esc(tx(b["if"]))} <b>THEN</b> ${esc(tx(b.then))} ${srcLink(b.source)}</div>`).join("")
+      + (d.must_not ? `<div class="bad"><b>Must not:</b> ${esc(tx(d.must_not))}</div>` : "") + trace(p) + "</div>";
+  }).join("") : '<div class="muted">none</div>';
+  $("res-sn").innerHTML = res.safety_net.length ? res.safety_net.map(s =>
+    `<div class="card"><span class="tag">${esc(s.data.urgency)}</span> ${esc(tx(s.data.instruction))}${draftBadge(s)}${trace(s)}</div>`).join("") : '<div class="muted">none</div>';
+  $("res-unexplained").innerHTML = (res.unexplained || []).length ? "<ul>" + res.unexplained.map(u =>
+    `<li>${u.finding ? `<code>${esc(u.finding)}</code> ` : ""}«<span dir="auto">${esc(u.span || u.phrase || "")}</span>» <span class="muted">${esc(u.reason || "")}</span></li>`).join("") + "</ul>"
+    : '<div class="muted">none</div>';
+  $("res-dropped").innerHTML = res.dropped.length ? res.dropped.map(l =>
+    `<div class="card"><code>${esc(l.kind)}</code> <code>${esc(l.id)}</code><ul>${l.drop_reasons.map(x => `<li class="bad">${esc(x)}</li>`).join("")}</ul>${trace(l)}</div>`).join("") : '<div class="muted">none</div>';
+  const L = res.ledger;
+  const li = (arr, f) => arr && arr.length ? "<ul>" + arr.map(f).join("") + "</ul>" : ' <span class="muted">none</span>';
+  $("res-ledger").innerHTML = `<div class="card">
+    <div><b>Still unknown (never treated as absent):</b> ${L.unknown.map(u => `<code>${esc(u.finding)}</code>`).join(" ") || '<span class="muted">none</span>'}</div>
+    <div><b>Uncertain:</b> ${L.uncertain.map(u => `<code>${esc(u.finding)}</code> «${esc(u.span)}»`).join(" ") || '<span class="muted">none</span>'}</div>
+    <div><b>Applicability unknown (missing demographic):</b>${li(L.applicability_unknown, e => `<li class="warn"><code>${esc(e.line)}</code> ${esc(e.source)} — ${esc(e.detail)}</li>`)}</div>
+    <div><b>Applicability rejections:</b>${li(L.applicability, e => `<li><code>${esc(e.rule)}</code> ${esc(e.source)} — ${esc(e.detail)}</li>`)}</div>
+    <div><b>Excluded (blocked):</b>${li(L.excluded, e => `<li><code>${esc(e.hypothesis)}</code> ${e.blocks.map(b => esc(b.rule + ": " + b.reason)).join("; ")}</li>`)}</div>
+    <div><b>Unmapped phrases:</b>${li(L.unmapped, u => `<li dir="auto">«${esc(u)}»</li>`)}</div>
+    <details><summary>KB warnings / PLACEHOLDERs (${L.kb_warnings.length})</summary><ul>${L.kb_warnings.map(w => `<li>${esc(w)}</li>`).join("")}</ul></details></div>`;
+  loadSteps(res);
+}
+
+async function loadSteps(res) {
+  if (!(res.files || []).includes("steps.jsonl")) { $("res-steps").innerHTML = '<span class="muted">not produced for this run</span>'; return; }
+  try {
+    const txt = await (await fetch(`/sessions/${SID}/files/steps.jsonl`)).text();
+    const rows = txt.trim().split("\n").filter(Boolean).map(l => JSON.parse(l));
+    $("res-steps").innerHTML = `<table><thead><tr><th>#</th><th>step</th><th>kind</th><th>input</th><th>output</th><th>rules</th><th>tokens</th><th>ms</th></tr></thead><tbody>`
+      + rows.map(r => `<tr><td>${r.seq}</td><td><code>${esc(r.step)}</code></td><td>${esc(r.kind)}</td><td class="muted">${esc(r.input)}</td>
+        <td>${esc(r.output)}</td><td>${(r.rule_ids || []).map(x => `<code>${esc(x)}</code>`).join(" ")}</td>
+        <td>${r.tokens ? esc(r.tokens.input + "/" + r.tokens.output) : ""}</td><td>${esc(r.ms)}</td></tr>`).join("") + "</tbody></table>";
+  } catch (e) { $("res-steps").textContent = e.message; }
+}
+
+$("new-case").onclick = () => { SID = null; CASE = Object.assign({}, CFG.default_case); renderCase(); $("case-form").classList.add("hidden"); show("start"); };
+
+// ---------- source viewer
+async function openSource(sid) {
+  $("modal").classList.remove("hidden");
+  $("modal-body").textContent = "…";
+  try {
+    const s = await api("/sources/" + encodeURIComponent(sid));
+    const link = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.url)}</a>` : "";
+    const ids = [s.doi ? "DOI " + esc(s.doi) : "", s.pmid ? "PMID " + esc(s.pmid) : ""].filter(Boolean).join(" · ");
+    $("modal-body").innerHTML = `<h3 style="margin-top:0"><code>${esc(s.id)}</code> <span class="tag">${esc(s.status)}</span>${(s.review || {}).status === "ai_draft" ? ' <span class="tag draft">AI-drafted, pending physician review</span>' : ""}</h3>
+      <div>${esc(s.citation)}</div><div class="muted">${link} ${ids} ${s.fetched_on ? "· fetched " + esc(s.fetched_on) : ""}</div>
+      <div class="muted">applies_when: ${esc(s.applies_when)} ${s.applies_when_expr ? `<code>${esc(s.applies_when_expr)}</code>` : ""}</div>
+      <h4>Claims</h4>` + (s.claims || []).map(c => `<div class="card"><b>${esc(c.id)}</b> ${esc(c.text)}
+        ${c.locator ? `<div class="muted">locator: ${esc(c.locator)}</div>` : ""}
+        ${c.quote ? `<blockquote dir="auto">“${esc(c.quote)}”</blockquote>` : '<div class="warn">no verbatim quote stored</div>'}
+        ${c.url ? `<div class="muted"><a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a></div>` : ""}
+        ${c.status ? `<span class="tag">${esc(c.status)}</span>` : ""}</div>`).join("")
+      + (s.corpus ? `<h4>Fetched excerpts (kb/corpus)</h4><pre>${esc(s.corpus)}</pre>` : "");
+  } catch (e) { $("modal-body").textContent = e.message; }
+}
+window.openSource = openSource;
+$("modal-close").onclick = () => $("modal").classList.add("hidden");
+$("modal").onclick = (e) => { if (e.target.id === "modal") $("modal").classList.add("hidden"); };
+
+init().catch(e => { document.querySelector("main").innerHTML = `<div class="err">${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

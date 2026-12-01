@@ -1,6 +1,6 @@
 {% macro evidence(e) -%}
 <li><code>{{ e.finding_id }}</code> = {{ e.state }}{% if e.value is not none %} ({{ e.value }}){% endif %}{% if e.certainty == 'uncertain' %} <span class="warn">uncertain</span>{% endif %}
- ← «<span class="span">{{ e.span }}</span>»
+ ← «<span class="span">{{ e.span }}</span>»{% if e.gloss_en %} <span class="muted">= {{ e.gloss_en }}</span>{% endif %}
  {% if e.action_idx %}<span class="muted">[Q{{ e.action_idx }} {{ e.action_id }}: {{ e.question }} → {{ e.answer }}]</span>{% else %}<span class="muted">[{{ e.origin }}]</span>{% endif %}
 </li>
 {%- endmacro %}
@@ -8,7 +8,8 @@
 {% macro citation(c) -%}
 <li><code>{{ c.ref }}</code>{% if c.claim_text %} — {{ c.claim_text }}{% endif %}{% if c.locator %} <span class="muted">({{ c.locator }})</span>{% endif %}
  <span class="tag">{{ c.status }}</span>
- {% if c.applicable %}<span class="ok">applicable</span>{% else %}<span class="bad">NOT applicable</span>{% endif %}
+ {% if c.applicability_unknown %}<span class="warn">applicability unknown</span>{% elif c.applicable %}<span class="ok">applicable</span>{% else %}<span class="bad">NOT applicable</span>{% endif %}
+ {% if c.review_status == 'ai_draft' %}<span class="tag warn">AI-drafted, pending physician review</span>{% endif %}
  <span class="muted">{{ c.applicability_note }}</span>{% if c.note %} <span class="warn">{{ c.note }}</span>{% endif %}
 </li>
 {%- endmacro %}
@@ -18,7 +19,7 @@
   <div><b>{{ ch.link }}</b> <span class="muted">[{{ ch.link_kind }}]</span> <code>{{ ch.condition }}</code></div>
   {% if ch.evidence %}<ul class="ev">{% for e in ch.evidence %}{{ evidence(e) }}{% endfor %}</ul>{% endif %}
   {% if ch.citations %}<ul class="cit">{% for c in ch.citations %}{{ citation(c) }}{% endfor %}</ul>{% else %}<div class="bad">no citation</div>{% endif %}
-  {% for n in ch.notes %}<div class="muted">note: {{ n }}</div>{% endfor %}
+  {% for n in ch.notes %}{% if 'ai_draft' in n %}<div><span class="tag warn">AI-drafted, pending physician review</span></div>{% else %}<div class="muted">note: {{ n }}</div>{% endif %}{% endfor %}
   {% for u in ch.upstream %}<div class="upstream">↳ {{ chain(u, depth + 1) }}</div>{% endfor %}
 </div>
 {%- endmacro %}

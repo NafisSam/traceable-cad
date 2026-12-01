@@ -14,9 +14,9 @@ applies_when:            # sources.yaml `applies_when` -> engine applicability c
     review: {status: draft}
   S_NICE_CG113:
     from_text: "adults >=18 with GAD or panic disorder (with or without agoraphobia or panic attacks)"
-    expr: "D_AGE > 17 AND H_PANIC_DISORDER in output"
-    note: "Literal: requires panic disorder in the output. H_PANIC_DISORDER is a PLACEHOLDER stub, so CG113 claims currently never apply. Physician to decide."
-    review: {status: draft}
+    expr: "D_AGE > 17 AND (H_PANIC_DISORDER in output OR H_PANIC_ATTACK_NOCTURNAL in output)"
+    note: "v0.2: '(... or panic attacks)' and rec 1.3.6 ('presents ... with a panic attack') read as covering a panic attack in the output. Physician to confirm."
+    review: {status: ai_draft}
   S_NICE_CG109:
     from_text: "age >16 AND (actual_loss_of_consciousness = present OR uncertain)"
     expr: "D_AGE > 16 AND F_ACTUAL_LOC in [present, uncertain]"
@@ -52,12 +52,38 @@ applies_when:            # sources.yaml `applies_when` -> engine applicability c
     review: {status: draft}
   S_KAPUR_2017:
     from_text: "clinical concern for OSA after sleep evaluation"
-    expr: null
-    note: "PLACEHOLDER — physician to fill (no OSA hypothesis/finding in KB yet)."
+    expr: "D_AGE > 17"
+    note: "v0.2: adult guideline; the clinical-evaluation claims (C3/C4) apply to any adult being evaluated for nocturnal symptoms, the diagnostic-test claims are used only once H_OSA is gated (plan indication)."
+    review: {status: ai_draft}
   S_NRDP_ANXIETY_2017:
     from_text: "panic-like presentation, medical differential"
-    expr: null
-    note: "PLACEHOLDER — physician to fill."
+    expr: "TRUE"
+    note: "v0.2: 'panic-like presentation' is this system's scope (every patient), so the source applies to every case."
+    review: {status: ai_draft}
+  S_MSD_PANIC:
+    from_text: "panic-like presentation (system scope)"
+    expr: "TRUE"
+    review: {status: ai_draft}
+  S_STATPEARLS_PANIC:
+    from_text: "panic-like presentation (system scope)"
+    expr: "TRUE"
+    review: {status: ai_draft}
+  S_ROYANT_2026:
+    from_text: "anxious patients with sleep complaints (nocturnal episodes)"
+    expr: "F_EPISODE_TIMING in [wakes_from_sleep, both]"
+    review: {status: ai_draft}
+  S_LOPEZ_2023:
+    from_text: "nocturnal episodes"
+    expr: "F_EPISODE_TIMING in [wakes_from_sleep, both]"
+    review: {status: ai_draft}
+  S_MAINIERI_2023:
+    from_text: "suspected NREM parasomnia"
+    expr: "H_PARASOMNIA gated"
+    review: {status: ai_draft}
+  S_LENDERS_2014:
+    from_text: "suspected pheochromocytoma/paraganglioma"
+    expr: "H_PHEOCHROMOCYTOMA gated"
+    review: {status: ai_draft}
   S_AHA_PE_2026:
     from_text: "clinical suspicion of acute PE (dyspnea/chest pain/risk factors) — gated by a trigger rule"
     expr: null
@@ -92,11 +118,23 @@ safety_net_show_when:    # safety_net.yaml has only a free-text `trigger` (the f
     review: {status: draft}
   SN_LOC:
     from_text: "actual fainting / collapse, or not fully waking up"
-    expr: null
-    note: "PLACEHOLDER — physician to fill: for which patients should this advice be shown?"
+    expr: "F_ACTUAL_LOC in [present, uncertain] OR F_PRESYNCOPE = present"
+    note: "v0.2 draft: shown when LOC is present/uncertain or near-fainting was reported. The CG109 claim applies only when LOC is present/uncertain, so for pure presyncope the line is dropped by the audit gate (visible under dropped lines)."
+    review: {status: ai_draft}
+  SN_CHEST_PAIN:
+    from_text: "chest pain during an episode"
+    expr: "F_CHEST_PAIN = present"
+    review: {status: ai_draft}
+  SN_SEIZURE_FEATURES:
+    from_text: "tongue-biting, confusion after the episode, or others see jerking"
+    expr: "H_NOCTURNAL_SEIZURE in output"
+    review: {status: ai_draft}
 
 categorical_synonym_values:   # findings.yaml lists synonyms for categorical findings without saying which value they mean
   F_EPISODE_TIMING:
-    wakes_from_sleep: ["از خواب پریدم", "نصف شب"]
-    note: "Literal language mapping of the two existing fa synonyms. Physician/linguist to confirm."
+    wakes_from_sleep: ["از خواب پریدم", "نصف شب", "از خواب میپرم", "از خواب می‌پرم",
+                       "az khab mipparam", "az khab paridam", "nesfe shab",
+                       "wake up at night", "waking up at night", "wake up in the middle of the night",
+                       "at night I wake up", "wakes me from sleep", "wake me up at night"]
+    note: "Literal language mapping (fa / Finglish / en plain-language phrases). v0.2 added Finglish and English forms (ai_draft). Physician/linguist to confirm."
     review: {status: draft}
