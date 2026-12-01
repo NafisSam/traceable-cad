@@ -37,15 +37,21 @@ python -m cad --mock-llm --answers eval/vignettes/official_case.yaml
 flowchart TD
     A["Patient statement or answer"] --> B["Structured findings with patient quotes"]
     B --> C["Safety checks and evidence rules"]
-    C --> D{"Would another action change the result?"}
+    C --> D{"Which strategy picks the next action?<br/>S1 red flag · S2 must-not-miss key feature<br/>S3 separate top hypotheses · S4 confirm leader"}
     D -->|"Continue within the action limit"| E["Ask the next question"]
     E --> A
     D -->|"Stop"| F["Audit and render the report"]
 ```
 
 1. **Extract findings.** The mock extractor or optional LLM maps English, Persian, or Finglish input to a closed vocabulary. Findings retain verbatim spans and distinguish present, absent, and unknown.
-2. **Apply rules.** The deterministic engine checks safety, evaluates which hypotheses qualify for the differential, and emits plan steps whose indications are met. Differential scores are ordinal.
-3. **Select the next action.** The selector considers safety, core history, discriminating questions, and eligible tests in phase order. It weighs how well an action distinguishes hypotheses, whether an answer could change management, mapping confidence, and burden. The interview stops at decision stability or the five-action limit.
+2. **Score illness scripts.** Each hypothesis has an illness script: a row of the feature x hypothesis matrix in `kb/scripts.yaml`. Each cell holds ordinal weights from -2 to +2 for each answer, plus its cited source. A hypothesis's belief score is the sum of its cells that fired, each traced to its cell and claim. History alone caps a hypothesis at +1, unless two independent history features or an exam or lab result support it. The engine also checks safety rules and gates, and builds the plan from the `next_steps` of differential hypotheses.
+3. **Select the next action (hypothesis-driven).** Four ordered strategies choose each question, exam item, or lab, and each logs its name and a plain-language reason:
+   - **S1** asks an unresolved red flag first.
+   - **S2** tests a key feature of each must-not-miss hypothesis in play, most dangerous first.
+   - **S3** asks the item that best separates the top 2-3 hypotheses, and logs the top three candidates with their separation scores.
+   - **S4** confirms or excludes the leader with one indicated exam or lab.
+
+   Follow-up questions become eligible only after their `requires` condition is met (`kb/features.yaml`). The interview stops when the leader is at least 2 points ahead and no must-not-miss hypothesis is untested, or after five actions.
 4. **Audit and explain.** The engine checks each output item's trace and records why any item was dropped. The source viewer shows claim citations, locators, and available excerpts.
 
 ## Inspect and replay a run
@@ -64,7 +70,7 @@ Replay a saved run with `python -m cad --replay path/to/transcript.json`. The [H
 | Path | Role |
 | --- | --- |
 | [cad/](cad/) | Engine, extraction, question selection, audit, CLI, and web API |
-| [kb/](kb/) | YAML findings, hypotheses, sources, rules, and plans |
+| [kb/](kb/) | YAML findings, features (one item per action), illness-script matrix (`scripts.yaml`), hypotheses, sources, rules, labs, and plans |
 | [eval/](eval/) | Scripted vignettes and evaluation runner |
 | [tests/](tests/) | Automated engine, knowledge-base, and API checks |
 | [BUILD_SPEC_v3.md](BUILD_SPEC_v3.md) | Project specification and implementation phases |
@@ -79,4 +85,4 @@ For live extraction, run `python -m cad` to configure Anthropic or OpenRouter. S
 
 ## Project status
 
-Traceable CAD is a competition prototype for demonstrations and evaluation. Knowledge-base entries pending physician review are tracked in [REVIEW_QUEUE.md](REVIEW_QUEUE.md), and unresolved entries are listed in [PLACEHOLDERS.md](PLACEHOLDERS.md).
+Traceable CAD is a competition prototype for demonstrations and evaluation. Knowledge-base entries pending physician review are tracked in [REVIEW_QUEUE.md](REVIEW_QUEUE.md) and, cell by cell for the illness-script matrix, in [REVIEW_MATRIX.md](REVIEW_MATRIX.md). Unresolved entries are listed in [PLACEHOLDERS.md](PLACEHOLDERS.md).

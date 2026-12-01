@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.4
+
+- Select questions with four deterministic strategies: red-flag priority, must-not-miss coverage,
+  differential separation and leader confirmation. Record the strategy, reason and ranked candidates
+  in the pipeline log, HTML report, terminal and interview UI.
+- Compile illness-script cells into traced ordinal scoring rules. Use feature prerequisites for follow-ups
+  and map categorical exam and lab outcomes into findings. An indeterminate lab result stays unknown.
+- Route indicated plan steps through the current differential's next_steps, with the safety-rule override.
+- Generate the physician review matrix, review queue and fetched excerpt corpus.
+- Test answer-dependent question order, follow-ups and exam/lab selection.
+
 ## Phase 1 — Fixes + UI (BUILD_SPEC v3 §1)
 - **Intake** (§1.1): `age`, `sex` (female/male/other) and `language` (auto/fa/en). The extractor prefills D_AGE / D_SEX from the
   statement, and intake values override it with origin `intake`. The CLI has `--age/--sex` flags and asks for anything still

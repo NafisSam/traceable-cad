@@ -134,6 +134,13 @@ sources:
         url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
         fetched_on: "2026-12-01"
         review: {status: ai_draft}
+      - id: C8
+        text: "In TLoC assessment record vital signs and lying and standing blood pressure if clinically appropriate."
+        locator: "Rec 1.1.2.1"
+        quote: "lying and standing blood pressure if clinically appropriate"
+        url: "https://www.nice.org.uk/guidance/cg109/chapter/Recommendations"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
       - id: C7
         text: "Do not routinely use EEG in the investigation of TLoC."
         locator: "Rec 1.2.2.1 (last sentence)"
@@ -350,6 +357,13 @@ sources:
         url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/"
         fetched_on: "2026-12-01"
         review: {status: ai_draft}
+      - id: C5
+        text: "Medical conditions associated with increased OSA risk (obesity, hypertension, stroke, heart failure) should be identified in the evaluation."
+        locator: "Full text, 'Background' (clinical evaluation)"
+        quote: "medical conditions associated with increased risk for OSA, such as obesity, hypertension, stroke, and congestive heart failure should be identified"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
       - id: C4
         text: "Increased risk of moderate-severe OSA = excessive daytime sleepiness plus >=2 of: habitual loud snoring; witnessed apnea or gasping/choking; diagnosed hypertension."
         locator: "Figure 2 footnote c / Recommendation 2 remarks"
@@ -428,6 +442,22 @@ sources:
         fetched_on: "2026-12-01"
         status: verified_primary
         review: {status: ai_draft}
+      - id: C9
+        text: "Pheochromocytoma signs in the differential table: diaphoresis, headaches, palpitations, hypertension, panic attacks."
+        locator: "Table 1, row 'Adrenal medullary tumours (pheochromocytoma)'"
+        quote: "Diaphoresis, headaches, palpitations, hypertension and panic attacks"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
+      - id: C10
+        text: "Hyperthyroidism signs in the differential table: heat intolerance, weight loss, tremor, palpitations, ocular signs, panic attacks or persistent anxiety."
+        locator: "Table 1, row 'Hyperthyroidism'"
+        quote: "Heat intolerance, weight loss, tremor, palpitations, ocular signs (with Graves disease, an autoimmune cause of hyperthyroidism), panic attacks or persistent anxiety"
+        url: "https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/"
+        fetched_on: "2026-12-01"
+        status: verified_primary
+        review: {status: ai_draft}
     todo: "v0.2: full text opened (PMC author manuscript, fetched 2026-12-01). New claims C2-C8 have claim-level status verified_primary. C1 keeps source status verified_secondary."
 
   - id: S_MSD_PANIC
@@ -479,6 +509,37 @@ sources:
         locator: "'Symptoms and Signs'"
         quote: "Such a cluster of symptoms can and often should lead to a general medical evaluation"
         url: "https://www.msdmanuals.com/professional/psychiatric-disorders/anxiety-and-stressor-related-disorders/panic-attacks-and-panic-disorder"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+
+  - id: S_MSD_HYPERTHYROID
+    citation: "Boucai L. Hyperthyroidism. MSD Manual Professional Edition. Full review Jan 2026; last updated Jan 2026."
+    url: "https://www.msdmanuals.com/professional/endocrine-and-metabolic-disorders/thyroid-disorders/hyperthyroidism"
+    type: textbook
+    status: verified_primary
+    applies_when: "suspected hyperthyroidism"
+    fetched_on: "2026-12-01"
+    review: {status: ai_draft}
+    claims:
+      - id: C1
+        text: "Signs of hyperthyroidism include warm moist skin, tremor, tachycardia, widened pulse pressure and atrial fibrillation."
+        locator: "'Symptoms and Signs'"
+        quote: "Signs may include warm, moist skin, tremor, tachycardia, widened pulse pressure, and atrial fibrillation."
+        url: "https://www.msdmanuals.com/professional/endocrine-and-metabolic-disorders/thyroid-disorders/hyperthyroidism"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C2
+        text: "Graves disease, the most common cause, is characterised by hyperthyroidism plus goiter, exophthalmos or infiltrative dermopathy."
+        locator: "'Etiology'"
+        quote: "Graves disease (toxic diffuse goiter), the most common cause of hyperthyroidism, is characterized by hyperthyroidism and one or more of the following: Goiter Exophthalmos"
+        url: "https://www.msdmanuals.com/professional/endocrine-and-metabolic-disorders/thyroid-disorders/hyperthyroidism"
+        fetched_on: "2026-12-01"
+        review: {status: ai_draft}
+      - id: C3
+        text: "Diagnosis of hyperthyroidism is based on serum thyroid function tests."
+        locator: "Summary"
+        quote: "Diagnosis is based on serum thyroid function tests."
+        url: "https://www.msdmanuals.com/professional/endocrine-and-metabolic-disorders/thyroid-disorders/hyperthyroidism"
         fetched_on: "2026-12-01"
         review: {status: ai_draft}
 

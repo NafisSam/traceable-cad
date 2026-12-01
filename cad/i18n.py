@@ -33,6 +33,7 @@ def tr(value, lang: str) -> str:
 
 LABELS = {
     "en": {
+        "strategy_log": "Question strategy log", "top_candidates": "Top candidates by separation",
         "dir": "ltr", "title": "Traceable CAD report", "statement": "Patient statement",
         "actions": "Actions taken", "question": "Question", "answer": "Answer", "stop": "Stop reason",
         "ddx": "Differential diagnosis", "priority": "Priority (-2..+2)", "urgency": "Urgency",
@@ -48,12 +49,13 @@ LABELS = {
         "kb_warnings": "KB warnings / PLACEHOLDERs", "rejected_obs": "Rejected observations",
         "would_fire": "would fire", "would_not_fire": "would not fire", "if_answer": "If the answer had been",
         "decision_changes": "decision changes", "report_written": "Report written to",
-        "phases": "Phases", "considered": "Considered, not prioritised", "not_indicated": "Not indicated now (and why)",
+        "phases": "Strategies", "considered": "Considered, not prioritised", "not_indicated": "Not indicated now (and why)",
         "not_triggered": "Not triggered (source scope does not cover this patient)", "mandatory": "MANDATORY",
         "conditional": "conditional on", "cap": "priority cap", "applicability_unknown": "Applicability unknown (missing demographic) — line kept, flagged",
         "unexplained": "Unexplained findings — needs clinician review", "ai_draft": "AI-drafted, pending physician review",
     },
     "fa": {
+        "strategy_log": "روش انتخاب پرسش‌ها", "top_candidates": "پرسش‌های برتر بر اساس قدرت تمایز",
         "dir": "rtl", "title": "گزارش CAD قابل ردیابی", "statement": "گفته بیمار",
         "actions": "اقدام‌های انجام‌شده", "question": "پرسش", "answer": "پاسخ", "stop": "دلیل توقف",
         "ddx": "تشخیص افتراقی", "priority": "اولویت (‎-2..+2)", "urgency": "فوریت",

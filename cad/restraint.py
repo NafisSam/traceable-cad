@@ -93,6 +93,7 @@ def considered_not_prioritised(kb: KB, ev, kept_ids: set, not_triggered_ids: set
 def not_indicated(kb: KB, ev) -> list[dict]:
     res, ctx = ev.engine, ev.engine.ctx
     fired = {l.id for l in ev.plan}
+    next_steps = {pid for hid in res.output for pid in kb.hypotheses[hid].next_steps}
     out = []
     for pid, step in kb.plan_steps.items():
         if pid in fired:
@@ -105,9 +106,13 @@ def not_indicated(kb: KB, ev) -> list[dict]:
                         "mandatory": bool(getattr(step, "mandatory", False)), "indication": None, "why": why})
             continue
         e = explain_condition(kb, step.indication, ctx)
+        ast = kb.ast(step.indication)
+        indicated = ast is not None and C.evaluate(ast, ctx)[0]
+        why = ("No hypothesis in the differential lists this step" if indicated and pid not in next_steps
+               else "indication not met: " + _why(e))
         out.append({"kind": "plan", "id": pid, "do": step.do, "order": step.order,
                     "mandatory": bool(getattr(step, "mandatory", False)), "indication": step.indication,
-                    "why": "indication not met: " + _why(e), "explanation": e})
+                    "why": why, "explanation": e})
     for lid, lab in kb.labs.items():
         aid = f"A_L_{lid}"
         if not lab.indicated_when:

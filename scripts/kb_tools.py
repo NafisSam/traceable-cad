@@ -1,8 +1,9 @@
 """KB maintenance tools (no network, no medical judgement).
 
     python scripts/kb_tools.py review-queue   # writes REVIEW_QUEUE.md: one row per AI-drafted item
+    python scripts/kb_tools.py review-matrix  # writes REVIEW_MATRIX.md
     python scripts/kb_tools.py corpus         # writes kb/corpus/<source_id>.md from the fetched quotes in sources.yaml
-    python scripts/kb_tools.py check          # exit 1 if REVIEW_QUEUE.md or kb/corpus is out of date
+    python scripts/kb_tools.py check          # exit 1 if a generated review file or kb/corpus is out of date
 
 The runtime never calls the web: the Source viewer shows kb/corpus/<source_id>.md.
 """
@@ -15,9 +16,9 @@ import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
 KB = ROOT / "kb"
-FILES = ["sources", "findings", "hypotheses", "actions", "rules", "plan", "safety_net", "labs", "approach",
+FILES = ["sources", "findings", "hypotheses", "features", "rules", "plan", "safety_net", "labs", "scripts",
          "_draft_machine_conditions"]
-LISTS = {"sources": "sources", "findings": "findings", "hypotheses": "hypotheses", "actions": "actions",
+LISTS = {"sources": "sources", "findings": "findings", "hypotheses": "hypotheses", "features": "actions",
          "rules": "rules", "plan": "plan_steps", "safety_net": "safety_net", "labs": "labs"}
 
 
@@ -47,7 +48,7 @@ def _claim_index(sources):
 
 def _refs(item) -> list[str]:
     out = []
-    for key in ("source", "always_ask_source", "differential_source"):
+    for key in ("source", "sources", "src", "mandatory_source", "differential_source"):
         v = item.get(key)
         if isinstance(v, str) and "/" in v:
             out.append(v)
@@ -61,7 +62,7 @@ def _refs(item) -> list[str]:
 
 
 def _summary(kind, item) -> str:
-    for key in ("text", "display", "do", "instruction", "when", "gate", "note", "name"):
+    for key in ("text", "question", "display", "do", "instruction", "when", "gate", "note", "name"):
         if item.get(key):
             v = item[key]
             return _cell(v)
@@ -136,10 +137,14 @@ def used_by_rule_or_plan(data) -> set[str]:
     for key, lst in (("hypotheses", "hypotheses"), ("safety_net", "safety_net")):
         for it in data[key].get(lst) or []:
             ids |= set(_refs(it)) | {x.split("/")[0] for x in _refs(it)}
-    for a in data["actions"].get("actions") or []:
-        if set(a.get("updates") or []) & ids:
-            ids.add(a["id"])
-    ids.add("approach")
+    for script in data["scripts"].get("scripts", {}).values():
+        for fid, cell in script.get("cells", {}).items():
+            ids.add(fid)
+            ids.update(ref for ref in _refs(cell))
+            ids.update(ref.split("/")[0] for ref in _refs(cell))
+    for feature in data["features"].get("features", []):
+        if feature["id"] in ids:
+            ids.add(feature["action"])
     ids.discard(None)
     return ids
 
@@ -174,11 +179,11 @@ def review_queue() -> str:
                 continue
             refs = _refs(it)
             if not refs:
-                rows.append((f"{name}.yaml", it["id"], _summary(name, it), "(no claim: PLACEHOLDER / inert)", ""))
+                rows.append((f"{name}.yaml", it.get("action", it["id"]), _summary(name, it), "(no claim: PLACEHOLDER / inert)", ""))
                 continue
             for r in refs:
                 s, c = claims.get(r, ({}, {}))
-                rows.append((f"{name}.yaml", it["id"], _summary(name, it) + f" [cites {r}]", _cell(c.get("quote")),
+                rows.append((f"{name}.yaml", it.get("action", it["id"]), _summary(name, it) + f" [cites {r}]", _cell(c.get("quote")),
                              _cell(c.get("url") or s.get("url"))))
     # draft machine conditions
     dmc = data["_draft_machine_conditions"]
@@ -187,8 +192,6 @@ def review_queue() -> str:
             if _is_draft(e):
                 rows.append(("_draft_machine_conditions.yaml", f"{section}.{sid}",
                              _cell(f"{e.get('from_text')} -> {e.get('expr')}"), "", ""))
-    if _is_draft(data["approach"]):
-        rows.append(("approach.yaml", "approach", "ordered algorithm safety -> core -> discriminating -> lab", "", ""))
     t1, t2 = official_case_ids(), used_by_rule_or_plan(data)
     tiered = sorted(((_tier(r[1], t1, t2), i, r) for i, r in enumerate(rows)), key=lambda x: (x[0], x[1]))
     counts = {t: sum(1 for x in tiered if x[0] == t) for t in (1, 2, 3)}
@@ -210,6 +213,31 @@ def review_queue() -> str:
         n += 1
         out.append(f"| [ ] | {n} | {f} | `{iid}` | {c} | {q} | {u} | ☐ approve ☐ reject |\n")
     return "".join(out)
+
+
+def review_matrix() -> str:
+    scripts = _load("scripts").get("scripts", {})
+    claims = _claim_index(_load("sources").get("sources", []))
+    hypotheses = _load("hypotheses").get("hypotheses", [])
+    lines = ["# Review matrix", "", "Generated from scripts.yaml for row-by-row physician review.",
+             "Record approval in each cell's review metadata. Weights are ordinal.", ""]
+    for hypothesis in hypotheses:
+        hid = hypothesis["id"]
+        script = scripts.get(hid, {})
+        lines += [f"## {hid}", "",
+                  "| \u2713 | Feature | If present | If absent / outcomes | Source | Quote |",
+                  "|---|---|---|---|---|---|"]
+        for fid, cell in script.get("cells", {}).items():
+            refs = _refs(cell)
+            quotes = [_cell(claims.get(ref, ({}, {}))[1].get("quote")) for ref in refs]
+            outcomes = [str(cell["if_absent"])] if "if_absent" in cell else []
+            outcomes += [f"{key}: {value}" for key, value in cell.get("outcomes", {}).items()]
+            feature = f"{fid}<br>When {_cell(cell['when'])}" if cell.get("when") else fid
+            review = "[x]" if (cell.get("review") or {}).get("status") == "approved" else "[ ]"
+            lines.append(f"| {review} | {feature} | {cell.get('if_present', '')} | "
+                         f"{_cell(', '.join(outcomes))} | {', '.join(refs)} | {'<br>'.join(quotes)} |")
+        lines.append("")
+    return "\n".join(lines)
 
 
 def corpus() -> dict[str, str]:
@@ -240,10 +268,15 @@ def main(argv=None) -> int:
     argv = argv if argv is not None else sys.argv[1:]
     cmd = argv[0] if argv else "check"
     rq_path = ROOT / "REVIEW_QUEUE.md"
+    matrix_path = ROOT / "REVIEW_MATRIX.md"
     cdir = KB / "corpus"
     if cmd == "review-queue":
         rq_path.write_text(review_queue(), encoding="utf-8")
         print(f"wrote {rq_path}")
+        return 0
+    if cmd == "review-matrix":
+        matrix_path.write_text(review_matrix(), encoding="utf-8")
+        print(f"wrote {matrix_path}")
         return 0
     if cmd == "corpus":
         cdir.mkdir(exist_ok=True)
@@ -253,10 +286,11 @@ def main(argv=None) -> int:
         return 0
     if cmd == "check":
         ok = rq_path.exists() and rq_path.read_text(encoding="utf-8") == review_queue()
+        ok = ok and matrix_path.exists() and matrix_path.read_text(encoding="utf-8") == review_matrix()
         for sid, text in corpus().items():
             p = cdir / f"{sid}.md"
             ok = ok and p.exists() and p.read_text(encoding="utf-8") == text
-        print("up to date" if ok else "OUT OF DATE: run review-queue and corpus")
+        print("up to date" if ok else "OUT OF DATE: run review-queue, review-matrix and corpus")
         return 0 if ok else 1
     print(__doc__)
     return 2

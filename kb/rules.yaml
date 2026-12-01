@@ -1,188 +1,12 @@
-# One rule = one coherent job. Every rule cites source_id/claim_id and passes the applicability check.
-# delta: ordinal evidence weight -2..+2 (physician-curated, NOT a likelihood ratio). `basis` says what kind of
-# evidence the weight rests on. v0.2 rules (review.status ai_draft) were added by the AI build: the weight is an
-# ordinal reading of the cited claim, never a likelihood ratio or a percentage.
+# Non-matrix rules only (v0.4). Every score rule moved to kb/scripts.yaml (feature x hypothesis cells); the loader
+# compiles each non-zero cell into a traced rule `C:<hypothesis>:<feature>:<outcome>`.
+# Kept here: safety pathways and blocks.
 rules:
-  - id: R_NOCT_PANIC_01
-    when: "F_EPISODE_TIMING in [wakes_from_sleep, both] AND F_DREAD = present"
-    then: {hypothesis: H_PANIC_ATTACK_NOCTURNAL, delta: +1}
-    basis: "review"
-    source: S_CRASKE_2005/C1
-    review: {status: draft, by: null, date: null}
-
-  - id: R_HYPO_WHIPPLE_01
-    when: "F_RELIEF_AFTER_EATING = present AND F_EPISODE_TIMING in [wakes_from_sleep, both]"
-    then: {hypothesis: H_HYPOGLYCEMIA, delta: +1}
-    basis: "guideline + case_series; v0.3 physician decision: +1 not +2 (relief after eating is non-specific; Whipple needs measured glucose)"
-    source: [S_CRYER_2009/C1, S_DIZON_1999/C1]
-    review: {status: draft, by: physician (de-anchoring decision), date: "2026-12-01", note: "delta lowered from +2 to +1"}
-
   - id: R_PANIC_DISORDER_BLOCK_01
     when: "F_DURATION_DAYS < 30"
     then: {block_label: H_PANIC_DISORDER, reason: "duration criterion not met"}
     basis: "diagnostic_criteria"
     source: S_DSM5TR/C2
-
-  - id: R_SAFETY_LOC_UNCERTAIN_01
-    kind: safety
-    when: "F_ACTUAL_LOC in [present, uncertain]"
-    then: {activate_pathway: TLOC, force_plan: P_TLOC_INITIAL}
-    source: S_NICE_CG109/C1
-
-  # ---------------------------------------------------------------- v0.2 (AI-drafted)
-  - id: R_PANIC_PEAK_01
-    when: "F_PEAK_WITHIN_MINUTES = present"
-    then: {hypothesis: H_PANIC_ATTACK_NOCTURNAL, delta: +1}
-    basis: "diagnostic_criteria (definition)"
-    source: S_STATPEARLS_PANIC/C1
-    review: {status: ai_draft}
-
-  - id: R_PANIC_PEAK_02
-    when: "F_PEAK_WITHIN_MINUTES = absent"
-    then: {hypothesis: H_PANIC_ATTACK_NOCTURNAL, delta: -1}
-    basis: "diagnostic_criteria (definition not met)"
-    source: S_STATPEARLS_PANIC/C1
-    review: {status: ai_draft}
-
-  - id: R_HYPO_DRUG_01
-    when: "F_GLUCOSE_LOWERING_DRUG_ACCESS = present"
-    then: {hypothesis: H_HYPOGLYCEMIA, delta: +2}
-    basis: "guideline (most common cause)"
-    source: S_CRYER_2009/C4
-    review: {status: ai_draft}
-
-  - id: R_HYPO_FASTING_01
-    when: "F_HOURS_SINCE_MEAL > 5 AND F_EPISODE_TIMING in [wakes_from_sleep, both]"
-    then: {hypothesis: H_HYPOGLYCEMIA, delta: +1}
-    basis: "textbook (timing pattern; fasting > 5 h after a meal)"
-    source: S_ENDOTEXT_HYPO/C3
-    review: {status: ai_draft}
-
-  - id: R_ARRHY_PALP_01
-    when: "F_PALPITATIONS = present"
-    then: {hypothesis: H_ARRHYTHMIA, delta: +1}
-    basis: "review (common comorbid condition; ECG for all palpitations)"
-    source: [S_MSD_PANIC/C4, S_AAFP_PALP_2024/C2]
-    review: {status: ai_draft}
-
-  - id: R_ARRHY_CHEST_01
-    when: "F_CHEST_PAIN = present"
-    then: {hypothesis: H_ARRHYTHMIA, delta: +1}
-    basis: "review (differential table: cardiac disease with palpitations or chest pain)"
-    source: S_NRDP_ANXIETY_2017/C8
-    review: {status: ai_draft}
-
-  - id: R_SUBST_USE_01
-    when: "F_SUBSTANCE_USE = present"
-    then: {hypothesis: H_SUBSTANCE_OR_WITHDRAWAL, delta: +1}
-    basis: "review (differential table)"
-    source: S_NRDP_ANXIETY_2017/C2
-    review: {status: ai_draft}
-
-  - id: R_SUBST_CAFF_01
-    when: "F_CAFFEINE_STIMULANT_USE = present"
-    then: {hypothesis: H_SUBSTANCE_OR_WITHDRAWAL, delta: +1}
-    basis: "review (differential table)"
-    source: S_NRDP_ANXIETY_2017/C3
-    review: {status: ai_draft}
-
-  - id: R_SUBST_WITHDRAWAL_01
-    when: "F_ALCOHOL_SEDATIVE_WITHDRAWAL = present"
-    then: {hypothesis: H_SUBSTANCE_OR_WITHDRAWAL, delta: +2}
-    basis: "review (panic attacks develop soon after withdrawal)"
-    source: S_NRDP_ANXIETY_2017/C2
-    review: {status: ai_draft}
-
-  - id: R_OSA_SNORING_01
-    when: "F_SNORING = present"
-    then: {hypothesis: H_OSA, delta: +1}
-    basis: "guideline (clinical evaluation item)"
-    source: S_KAPUR_2017/C3
-    review: {status: ai_draft}
-
-  - id: R_OSA_APNEA_01
-    when: "F_WITNESSED_APNEA_GASPING = present"
-    then: {hypothesis: H_OSA, delta: +1}
-    basis: "guideline (clinical evaluation item)"
-    source: S_KAPUR_2017/C3
-    review: {status: ai_draft}
-
-  - id: R_OSA_SLEEPY_01
-    when: "F_DAYTIME_SLEEPINESS = present AND (F_SNORING = present OR F_WITNESSED_APNEA_GASPING = present)"
-    then: {hypothesis: H_OSA, delta: +1}
-    basis: "guideline (increased-risk definition)"
-    source: S_KAPUR_2017/C4
-    review: {status: ai_draft}
-
-  - id: R_PARA_AMNESIA_01
-    when: "F_EVENT_AMNESIA = present"
-    then: {hypothesis: H_PARASOMNIA, delta: +1}
-    basis: "review (frequent amnesia in NREM parasomnia)"
-    source: S_LOPEZ_2023/C2
-    review: {status: ai_draft}
-
-  - id: R_PANIC_RECALL_01
-    when: "F_EVENT_AMNESIA = absent AND H_PANIC_ATTACK_NOCTURNAL gated"
-    then: {hypothesis: H_PANIC_ATTACK_NOCTURNAL, delta: +1}
-    basis: "review (nocturnal panic = waking in a state of panic; distinct from sleep terrors)"
-    source: S_CRASKE_2005/C2
-    review: {status: ai_draft}
-
-  - id: R_SEIZ_TONGUE_01
-    when: "F_TONGUE_BITE = present"
-    then: {hypothesis: H_NOCTURNAL_SEIZURE, delta: +2}
-    basis: "guideline (feature strongly suggestive of epileptic seizure; applies to TLoC only)"
-    source: S_NICE_CG109/C3
-    review: {status: ai_draft}
-
-  - id: R_SEIZ_CONFUSION_01
-    when: "F_POST_EVENT_CONFUSION = present"
-    then: {hypothesis: H_NOCTURNAL_SEIZURE, delta: +1}
-    basis: "guideline (feature strongly suggestive of epileptic seizure; applies to TLoC only)"
-    source: S_NICE_CG109/C3
-    review: {status: ai_draft}
-
-  - id: R_SEIZ_NOCTURNAL_01
-    when: "F_POST_EVENT_CONFUSION = present OR F_TONGUE_BITE = present"
-    then: {hypothesis: H_NOCTURNAL_SEIZURE, delta: +1}
-    basis: "review (nocturnal epilepsy can masquerade as anxiety-related sleep complaints)"
-    source: S_ROYANT_2026/C1
-    review: {status: ai_draft}
-
-  - id: R_THYRO_HEAT_01
-    when: "F_HEAT_INTOLERANCE = present"
-    then: {hypothesis: H_THYROTOXICOSIS, delta: +1}
-    basis: "review (differential table signs)"
-    source: S_NRDP_ANXIETY_2017/C4
-    review: {status: ai_draft}
-
-  - id: R_THYRO_WEIGHT_01
-    when: "F_WEIGHT_LOSS = present"
-    then: {hypothesis: H_THYROTOXICOSIS, delta: +1}
-    basis: "review (differential table signs)"
-    source: S_NRDP_ANXIETY_2017/C4
-    review: {status: ai_draft}
-
-  - id: R_PHEO_HEADACHE_01
-    when: "F_EPISODIC_HEADACHE = present AND F_PALPITATIONS = present"
-    then: {hypothesis: H_PHEOCHROMOCYTOMA, delta: +1}
-    basis: "review (differential table signs)"
-    source: S_NRDP_ANXIETY_2017/C5
-    review: {status: ai_draft}
-
-  - id: R_PHEO_HTN_01
-    when: "F_KNOWN_HYPERTENSION = present AND F_EPISODIC_HEADACHE = present"
-    then: {hypothesis: H_PHEOCHROMOCYTOMA, delta: +1}
-    basis: "review (differential table signs)"
-    source: S_NRDP_ANXIETY_2017/C5
-    review: {status: ai_draft}
-
-  - id: R_PANIC_DISORDER_01
-    when: "F_ANTICIPATORY_WORRY_1MONTH = present"
-    then: {hypothesis: H_PANIC_DISORDER, delta: +1}
-    basis: "diagnostic_criteria"
-    source: S_MSD_PANIC/C5
-    review: {status: ai_draft}
 
   - id: R_PANIC_DISORDER_BLOCK_02
     when: "F_ANTICIPATORY_WORRY_1MONTH = absent"
@@ -190,3 +14,9 @@ rules:
     basis: "diagnostic_criteria"
     source: S_MSD_PANIC/C5
     review: {status: ai_draft}
+
+  - id: R_SAFETY_LOC_UNCERTAIN_01
+    kind: safety
+    when: "F_ACTUAL_LOC in [present, uncertain]"
+    then: {activate_pathway: TLOC, force_plan: P_TLOC_INITIAL}
+    source: S_NICE_CG109/C1

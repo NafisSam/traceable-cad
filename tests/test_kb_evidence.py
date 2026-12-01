@@ -83,11 +83,15 @@ def test_every_hypothesis_has_a_differential_source_prove_and_rule_out():
         assert h.prove and h.how_to_rule_out, h.id
 
 
-def test_every_action_is_placed_in_the_approach_and_at_most_two_always_ask():
-    assert KB.approach.get("approach")
-    assert sum(a.always_ask for a in KB.actions.values()) <= 2
-    phases = {a.phase for a in KB.actions.values()}
-    assert {"safety", "core", "discriminating"} <= phases
+def test_red_flag_actions_and_plan_routes_are_defined():
+    assert [a.id for a in KB.actions.values() if a.red_flag] == ["A_H_ACTUAL_LOC", "A_H_CHEST_PAIN"]
+    for pid, step in KB.plan_steps.items():
+        if step.indication:
+            indicated_by = {a.ident for a in iter_atoms(KB.ast(step.indication)) if a.op == "in_output"}
+            listed_by = {h.id for h in KB.hypotheses.values() if pid in h.next_steps}
+            assert indicated_by == listed_by and listed_by, pid
+        else:
+            assert any(r.then.get("force_plan") == pid for r in KB.rules), pid
 
 
 def test_review_queue_and_corpus_are_up_to_date():

@@ -6,6 +6,11 @@ from cad.api import Answer, create_app
 from cad.llm.mock import MockExtractor
 from conftest import ROOT
 
+def interview_kb(make_kb, data):
+    data["actions"]["actions"][0]["red_flag"] = True
+    return make_kb(data)
+
+
 INTAKE = {"age": 30, "sex": "female"}
 
 
@@ -21,11 +26,11 @@ def test_health_and_kb(make_kb, cfg, tmp_path):
     assert c.get("/kb").json()["rules"] == 2
 
 
-def test_full_session_flow(make_kb, cfg, tmp_path):
-    c = client(make_kb(), cfg, tmp_path)
+def test_full_session_flow(make_kb, base_kb_data, cfg, tmp_path):
+    c = client(interview_kb(make_kb, base_kb_data), cfg, tmp_path)
     r = c.post("/sessions", json={"statement": "I have alpha sign", "lang": "en", **INTAKE}).json()
     assert not r["done"] and r["question"]["action_id"] == "A_T2"
-    assert r["question"]["phase"] == "discriminating" and r["question"]["selection"]["phase_reason"]
+    assert r["question"]["phase"] == "S1" and r["question"]["selection"]["phase_reason"]
     assert r["intake"] == INTAKE
     led = {f["finding"]: f for f in r["findings"]}
     assert led["F_T1"]["state"] == "present" and led["F_T1"]["span"] == "alpha sign"
@@ -38,7 +43,7 @@ def test_full_session_flow(make_kb, cfg, tmp_path):
     assert res["ddx"][0]["line"]["id"] == "H_T1" and res["stop_reason"] and res["phases"]
     assert res["ddx"][0]["line"]["chains"][0]["evidence"][0]["span"] == "alpha sign"
     html = c.get(f"/sessions/{sid}/report")
-    assert html.status_code == 200 and "H_T1" in html.text
+    assert html.status_code == 200 and "H_T1" in html.text and "Question strategy log" in html.text
     assert c.post(f"/sessions/{sid}/answer", json={"answer": "x"}).status_code == 409
     for f in ("report.html", "transcript.json", "manifest.json"):
         assert c.get(f"/sessions/{sid}/files/{f}").status_code == 200
@@ -46,8 +51,8 @@ def test_full_session_flow(make_kb, cfg, tmp_path):
     assert c.get(f"/sessions/{sid}/files/..%2Fconfig.yaml").status_code == 404
 
 
-def test_errors(make_kb, cfg, tmp_path):
-    c = client(make_kb(), cfg, tmp_path)
+def test_errors(make_kb, base_kb_data, cfg, tmp_path):
+    c = client(interview_kb(make_kb, base_kb_data), cfg, tmp_path)
     assert c.post("/sessions", json={"statement": "  ", **INTAKE}).status_code == 422
     assert c.post("/sessions", json={"statement": "x", "lang": "de", **INTAKE}).status_code == 422
     assert c.post("/sessions", json={"statement": "x"}).status_code == 422                 # intake required

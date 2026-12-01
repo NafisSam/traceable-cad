@@ -149,7 +149,11 @@ def _lab_extraction(kb: KB, action: Action, text: str) -> tuple[ExtractionResult
     lab = kb.labs[action.lab_id]
     r = L.interpret(lab, text)
     fs = [ExtractedFinding(id=fid, state=st, span=text) for fid, st in r.findings]
-    unmapped = [] if r.findings else [text]
+    if lab.outcome_finding:
+        status_known = r.status in {"low", "normal", "high"}
+        fs.append(ExtractedFinding(id=lab.outcome_finding, state="present" if status_known else "unknown",
+                                   value=r.status if status_known else None, span=text))
+    unmapped = [] if fs else [text]
     return ExtractionResult(findings=fs, unmapped=unmapped, extractor="lab-deterministic"), r.to_dict()
 
 
@@ -215,16 +219,18 @@ class Interview:
         log_evaluation(log, base, t["ms"])
         with log.timer() as t:
             sel = select(self.kb, self.engine, self.store, self.asked, self.idx, self.cfg, base)
+        chosen = sel.chosen.action_id if sel.chosen else None
+        log.add("select", input=sorted(self.asked), ms=t["ms"], chosen=chosen,
+                output=f"{chosen} [{sel.phase}] {sel.phase_reason}" if chosen else sel.stop_reason,
+                phase=sel.phase, strategy_name=sel.phases[sel.phase]["name"] if sel.phase else None,
+                phase_reason=sel.phase_reason, phases=sel.phases, top3=sel.top3,
+                rejected=[c.action_id for c in sel.rejected], stop_reason=sel.stop_reason)
         if sel.chosen is None:
-            log.add("select", output="no action chosen", ms=t["ms"])
             self.run.final_selection, self.run.stop_reason = sel, sel.stop_reason
             self.run.evaluation = base
             log.add("stop", output=sel.stop_reason)
             self.pending, self.done = None, True
             return
-        c = sel.chosen
-        log.add("select", output=f"{c.action_id} [{c.phase}] U={c.U} (D={c.D} A={c.A} C={c.C} B={c.B}); "
-                f"rejected={[r.action_id for r in sel.rejected]}; {sel.phase_reason}", ms=t["ms"])
         self.idx += 1
         action = self.kb.actions[sel.chosen.action_id]
         self.asked.add(action.id)

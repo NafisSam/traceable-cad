@@ -217,6 +217,20 @@ class MockExtractor:
                 else:
                     found[fid] = ExtractedFinding(id=fid, state="present" if verdict == "yes" else "absent",
                                                   span=span)
+            elif f.value_type == "categorical":
+                categories = {
+                    "low": {"low", "پایین", "کم"},
+                    "normal": {"normal", "طبیعی", "نرمال"},
+                    "high": {"high", "بالا", "زیاد"},
+                }
+                values = [(value, word_span(categories.get(value, {value}))) for value in f.values or []]
+                matches = [(value, word) for value, word in values if word and value != "unknown"]
+                if verdict in ("unknown", "unsure"):
+                    found[fid] = ExtractedFinding(id=fid, state="unknown", span=span or "")
+                elif len(matches) == 1:
+                    value, word = matches[0]
+                    found[fid] = ExtractedFinding(id=fid, state="present", value=value, span=word)
+                    mapped.add(first)
             elif f.value_type == "numeric" and num_i < len(numbers) and verdict != "unknown":
                 m = numbers[num_i]
                 num_i += 1

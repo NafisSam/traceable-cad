@@ -7,6 +7,7 @@
 # Not added (no fetched source lists them for this presentation): H_ANEMIA, H_PE — see PLACEHOLDERS.md.
 hypotheses:
   - id: H_PANIC_ATTACK_NOCTURNAL
+    next_steps: [P_MIN_INVESTIGATIONS, P_TSH_ROUTINE, P_PANIC_CARE]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Nocturnal panic attack", fa: "حمله پانیک شبانه"}
     urgency: routine
     base_tier: leading_candidate
@@ -23,6 +24,7 @@ hypotheses:
     review: {status: ai_draft, note: "v0.2 added how_to_rule_out, fa text, differential_source"}
 
   - id: H_PANIC_DISORDER
+    next_steps: [P_MIN_INVESTIGATIONS, P_TSH_ROUTINE, P_PANIC_CARE]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Panic disorder", fa: "اختلال پانیک"}
     urgency: routine
     base_tier: candidate
@@ -38,6 +40,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_HYPOGLYCEMIA
+    next_steps: [P_HYPO_CAPTURE]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Hypoglycemia (fasting/nocturnal)", fa: "هیپوگلیسمی"}
     urgency: high
     base_tier: must_not_miss
@@ -53,6 +56,7 @@ hypotheses:
     review: {status: ai_draft, note: "v0.2 added how_to_rule_out, fa text; gate finding F_GLUCOSE_LOWERING_DRUG_ACCESS now defined"}
 
   - id: H_ARRHYTHMIA
+    next_steps: [P_ECG]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Paroxysmal arrhythmia", fa: "آریتمی حمله‌ای"}
     urgency: high
     base_tier: must_not_miss
@@ -67,6 +71,7 @@ hypotheses:
     review: {status: ai_draft, note: "v0.2 added `prove` (was missing -> line was always dropped), chest pain in gate"}
 
   - id: H_OSA
+    next_steps: [P_OSA_TESTING]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Obstructive sleep apnea", fa: "آپنه انسدادی خواب"}
     urgency: routine
     base_tier: candidate
@@ -81,6 +86,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_SUBSTANCE_OR_WITHDRAWAL
+    next_steps: [P_SUBSTANCE_REVIEW]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Substance/caffeine-induced or withdrawal-related panic-like episodes", fa: "حمله‌های شبه‌پانیک ناشی از مواد/کافئین یا ترک"}
     urgency: moderate
     base_tier: candidate
@@ -95,6 +101,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_THYROTOXICOSIS
+    next_steps: [P_TSH_ROUTINE]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Thyrotoxicosis / hyperthyroidism", fa: "تیروتوکسیکوز / پرکاری تیروئید"}
     urgency: moderate
     base_tier: candidate
@@ -109,6 +116,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_NOCTURNAL_SEIZURE
+    next_steps: [P_NOCTURNAL_EVENT_STUDY]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Nocturnal (focal) epileptic seizure", fa: "تشنج صرعی شبانه"}
     urgency: high
     base_tier: must_not_miss
@@ -123,6 +131,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_PARASOMNIA
+    next_steps: [P_NOCTURNAL_EVENT_STUDY]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "NREM parasomnia (sleep terror / confusional arousal)", fa: "پاراسومنیای NREM (وحشت شبانه / بیداری گیج)"}
     urgency: routine
     base_tier: candidate
@@ -137,6 +146,7 @@ hypotheses:
     review: {status: ai_draft}
 
   - id: H_PHEOCHROMOCYTOMA
+    next_steps: [P_PHEO_SECOND_TIER]   # plan.yaml steps (IF/THEN, `mandatory` only with a fetched claim)
     display: {en: "Pheochromocytoma / paraganglioma (second tier)", fa: "فئوکروموسیتوم / پاراگانگلیوم (سطح دوم)"}
     urgency: moderate
     base_tier: rare_must_consider

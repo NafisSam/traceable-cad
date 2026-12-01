@@ -25,13 +25,14 @@ def load(vid):
     return yaml.safe_load((VDIR / f"{vid}.yaml").read_text(encoding="utf-8"))
 
 
-def run(vid):
+def run(vid, default=None):
     v = load(vid)
     ext = MockExtractor(KB)
     sx = ext.extract(v["statement"], v["lang"])
     intake = prefill_intake(sx)
     intake.update(normalize_intake(v.get("intake")))
-    r = run_session(KB, CFG, ext, v["statement"], ScriptedAnswers(v.get("answers") or {}, v["default_answer"]),
+    answers = ScriptedAnswers(v.get("answers") or {}, v["default_answer"]) if default is None else ScriptedAnswers({}, default)
+    r = run_session(KB, CFG, ext, v["statement"], answers,
                     lang=v["lang"], statement_extraction=sx.model_dump(), intake=intake)
     return v, r
 
@@ -53,7 +54,13 @@ def test_vignette_runs_end_to_end_with_complete_traces(vid):
     for line in kept:
         assert any(not c.problems() for c in line.chains), (vid, line.id)
     ctx = build_context(KB, r, CFG, "mock", None)
-    assert "phases:" in r.stop_reason and ctx["manifest"]["phases"]
+    assert set(ctx["manifest"]["phases"]) == {"S1", "S2", "S3", "S4"}
+    chosen_rows = [row for row in r.steplog.rows if row["step"] == "select" and row["chosen"]]
+    assert len(chosen_rows) == len(ctx["strategy_log"]) == len(r.steps)
+    for step, row in zip(r.steps, chosen_rows):
+        assert row["phase"] == step.selection["phase"] and row["strategy_name"]
+        assert row["phase_reason"] == step.selection["phase_reason"] and row["phase_reason"].strip()
+        assert row["top3"] == step.selection["top3"]
 
 
 def test_persian_negation_vignette():
@@ -81,7 +88,7 @@ def test_missing_age_vignette_flags_applicability_unknown():
 
 def test_loc_uncertain_vignette_activates_tloc_pathway():
     _, r = run("adversarial_loc_uncertain")
-    assert r.steps[0].action_id == "A_H_ACTUAL_LOC"       # safety phase first
+    assert r.steps[0].action_id == "A_H_ACTUAL_LOC" and r.steps[0].selection["phase"] == "S1"
     assert "TLOC" in r.evaluation.engine.pathways
     assert "P_TLOC_INITIAL" in {l.id for l in r.evaluation.plan}
 
@@ -124,4 +131,63 @@ def test_noisy_lab_value_without_unit_is_never_interpreted():
 
 def test_early_stop_vignette_reports_phases():
     _, r = run("early_stop")
-    assert set(r.final_selection.phases) == {"safety", "core", "discriminating", "lab"}
+    assert set(r.final_selection.phases) == {"S1", "S2", "S3", "S4"}
+
+
+def test_official_statement_adapts_by_second_question():
+    _, yes = run("official_case", "yes")
+    _, no = run("official_case", "no")
+    assert yes.steps[0].action_id == no.steps[0].action_id == "A_H_CHEST_PAIN"
+    assert yes.steps[0].selection["phase"] == no.steps[0].selection["phase"] == "S1"
+    assert yes.steps[1].action_id != no.steps[1].action_id
+
+
+def test_withdrawal_followup_requires_present_substance_use():
+    from cad.session import Interview
+
+    for answer in ("yes", "no", "I don't know"):
+        iv = Interview(KB, CFG, MockExtractor(KB), "I have attacks of fear.", lang="en",
+                       intake={"age": 39, "sex": "male"})
+        assert iv.pending[1].id == "A_H_SUBSTANCE_USE"
+        followup = "A_H_ALCOHOL_WITHDRAWAL"
+        initial = {c["action_id"]: c for c in iv.pending[3]["candidates"]}
+        assert not initial[followup]["eligible"]
+        iv.submit(answer)
+        if answer == "yes":
+            assert iv.pending[1].id == followup and iv.store.state("F_SUBSTANCE_USE") == "present"
+        else:
+            assert iv.pending is None or not next(c["eligible"] for c in iv.pending[3]["candidates"]
+                                                  if c["action_id"] == followup)
+
+
+def test_vignettes_select_an_exam_and_a_lab_for_leader_confirmation():
+    _, osa = run("osa")
+    _, hypo = run("hypoglycemia")
+    exam = next(s for s in osa.steps if s.type == "exam")
+    lab = next(s for s in hypo.steps if s.type == "lab")
+    assert exam.action_id == "A_E_BMI_NECK" and exam.selection["phase"] == "S4"
+    assert osa.store.get("F_E_OBESITY_NECK").state == "present"
+    assert lab.action_id == "A_L_L_GLUCOSE_EPISODE" and lab.selection["phase"] == "S4"
+    assert hypo.store.get("F_L_GLUCOSE").value == "low"
+    assert hypo.store.get("F_L_GLUCOSE").span == "48 mg/dL (70-99)"
+    assert hypo.stop_reason == "leader_clear"
+
+
+@pytest.mark.parametrize("answer,value", [
+    ("low", "low"), ("\u067e\u0627\u06cc\u06cc\u0646", "low"), ("\u06a9\u0645", "low"),
+    ("normal", "normal"), ("\u0637\u0628\u06cc\u0639\u06cc", "normal"), ("\u0646\u0631\u0645\u0627\u0644", "normal"),
+    ("high", "high"), ("\u0628\u0627\u0644\u0627", "high"), ("\u0632\u06cc\u0627\u062f", "high"),
+])
+def test_mock_maps_categorical_exam_answer(answer, value):
+    a = KB.actions["A_E_BP"]
+    result = MockExtractor(KB).extract(answer, "en" if answer.isascii() else "fa", a)
+    [finding] = result.findings
+    assert (finding.id, finding.state, finding.value, finding.span) == ("F_E_BP", "present", value, answer)
+
+
+def test_indeterminate_lab_extraction_is_unknown():
+    from cad.session import _lab_extraction
+
+    extraction, lab = _lab_extraction(KB, KB.actions["A_L_L_TSH"], "0.1 mIU/L")
+    [finding] = extraction.findings
+    assert (lab["status"], finding.id, finding.state, finding.value) == ("indeterminate", "F_L_TSH", "unknown", None)

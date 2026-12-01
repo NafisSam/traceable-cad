@@ -124,7 +124,7 @@ def create_app(kb: KB, cfg: dict, extractor_factory: Callable[[], tuple], runs_d
         if not iv.done:
             idx, action, question, sel = iv.pending
             out["question"] = {"index": idx, "action_id": action.id, "type": action.type, "text": question,
-                               "phase": action.phase, "source": action.source, "selection": sel}
+                               "phase": sel["phase"], "source": action.source, "selection": sel}
             return out
         if "result" not in s:
             usage = s["meter"].usage.to_dict() if s["meter"] else None

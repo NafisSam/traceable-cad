@@ -62,3 +62,17 @@ Verbatim excerpts (<= 25 words each) read on the date shown. The runtime never c
 - claim (KB paraphrase): Cardiac disease presenting with palpitations or chest pain is evaluated with an electrocardiogram.
 - url: https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/
 - fetched_on: 2026-12-01
+
+## C9 — Table 1, row 'Adrenal medullary tumours (pheochromocytoma)'
+> Diaphoresis, headaches, palpitations, hypertension and panic attacks
+
+- claim (KB paraphrase): Pheochromocytoma signs in the differential table: diaphoresis, headaches, palpitations, hypertension, panic attacks.
+- url: https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/
+- fetched_on: 2026-12-01
+
+## C10 — Table 1, row 'Hyperthyroidism'
+> Heat intolerance, weight loss, tremor, palpitations, ocular signs (with Graves disease, an autoimmune cause of hyperthyroidism), panic attacks or persistent anxiety
+
+- claim (KB paraphrase): Hyperthyroidism signs in the differential table: heat intolerance, weight loss, tremor, palpitations, ocular signs, panic attacks or persistent anxiety.
+- url: https://pmc.ncbi.nlm.nih.gov/articles/PMC11009418/
+- fetched_on: 2026-12-01

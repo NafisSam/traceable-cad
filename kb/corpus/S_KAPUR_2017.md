@@ -29,6 +29,13 @@ Verbatim excerpts (<= 25 words each) read on the date shown. The runtime never c
 - url: https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/
 - fetched_on: 2026-12-01
 
+## C5 — Full text, 'Background' (clinical evaluation)
+> medical conditions associated with increased risk for OSA, such as obesity, hypertension, stroke, and congestive heart failure should be identified
+
+- claim (KB paraphrase): Medical conditions associated with increased OSA risk (obesity, hypertension, stroke, heart failure) should be identified in the evaluation.
+- url: https://pmc.ncbi.nlm.nih.gov/articles/PMC5337595/
+- fetched_on: 2026-12-01
+
 ## C4 — Figure 2 footnote c / Recommendation 2 remarks
 > excessive daytime sleepiness and at least two of the following three criteria: habitual loud snoring; witnessed apnea or gasping or choking
 

@@ -16,7 +16,10 @@ def kb_with_n_actions(base, n):
 
 
 def test_five_action_cap(make_kb, base_kb_data, cfg):
-    kb = make_kb(kb_with_n_actions(base_kb_data, 7))
+    kb_with_n_actions(base_kb_data, 7)
+    for action in base_kb_data["actions"]["actions"]:
+        action["red_flag"] = True
+    kb = make_kb(base_kb_data)
     run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign",
                       ScriptedAnswers({}, default="yes"), lang="en")
     assert len(run.steps) == 5
@@ -29,6 +32,8 @@ def test_early_stop_when_decision_stable(make_kb, base_kb_data, cfg):
     base_kb_data["actions"]["actions"].append(
         {"id": "A_TNUM", "type": "history", "text": {"en": "hours?"}, "eligible_when": "F_TNUM = unknown",
          "updates": ["F_TNUM"], "burden": "low"})
+    base_kb_data["hypotheses"]["hypotheses"].append(
+        {"id": "H_OTHER", "gate": "F_T1 = present", "prove": [{"how": "t", "source": "S_T1/C1"}]})
     kb = make_kb(base_kb_data)
     run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign", ScriptedAnswers({}, default="no"), lang="en")
     assert len(run.steps) == 1 and run.steps[0].action_id == "A_T2"
@@ -41,7 +46,7 @@ def test_stop_immediately_when_no_action_can_change_anything(make_kb, base_kb_da
     run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign", ScriptedAnswers({}, default="yes"), lang="en")
     assert run.steps == [] and run.stop_reason.startswith("decision_stable")
     rej = run.final_selection.rejected
-    assert rej and rej[0].action_id == "A_T2" and rej[0].A == 0
+    assert rej and rej[0].action_id == "A_T2" and rej[0].separation == 0
 
 
 def test_selection_records_two_rejected(make_kb, base_kb_data, cfg):
@@ -50,64 +55,43 @@ def test_selection_records_two_rejected(make_kb, base_kb_data, cfg):
     assert len(run.steps[0].selection["rejected"]) == 2
 
 
-# ---------------------------------------------------------------- phased selection (BUILD_SPEC v3 §1.2)
-
-def _phased(base):
-    base["findings"]["findings"] += [{"id": "F_C1", "value_type": "boolean"}, {"id": "F_S1", "value_type": "boolean"}]
-    base["hypotheses"]["hypotheses"] += [
-        {"id": "H_C1", "display": {"en": "c"}, "gate": "F_C1 = present", "prove": [{"how": "t", "source": "S_T1/C1"}]},
-        {"id": "H_S1", "display": {"en": "s"}, "gate": "F_S1 = present", "prove": [{"how": "t", "source": "S_T1/C1"}]}]
-    base["actions"]["actions"] += [
-        {"id": "A_CORE", "type": "history", "phase": "core", "text": {"en": "core?"},
-         "eligible_when": "F_C1 = unknown", "updates": ["F_C1"], "burden": "high"},
-        {"id": "A_SAFE", "type": "history", "phase": "safety", "text": {"en": "safe?"},
-         "eligible_when": "F_S1 = unknown", "updates": ["F_S1"], "burden": "high"}]
-    return base
-
-
-def test_lowest_phase_first_even_with_lower_utility(make_kb, base_kb_data, cfg):
-    kb = make_kb(_phased(base_kb_data))
-    run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign", ScriptedAnswers({}, default="no"), lang="en")
-    assert [s.action_id for s in run.steps][:3] == ["A_SAFE", "A_CORE", "A_T2"]
-    assert run.steps[0].selection["phase"] == "safety"
-    assert "lowest open phase" in run.steps[1].selection["phase_reason"]
-    assert run.final_selection.phases["safety"]["status"] == "exhausted"
-    assert "phases:" in run.stop_reason
+def test_red_flag_preempts_positive_separation(make_kb, base_kb_data, cfg):
+    data = kb_with_n_actions(base_kb_data, 2)
+    data["actions"]["actions"].append(
+        {"id": "A_RED", "type": "history", "text": {"en": "red flag?"}, "red_flag": True,
+         "eligible_when": "F_TNUM = unknown", "updates": ["F_TNUM"]})
+    kb = make_kb(data)
+    run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign",
+                      ScriptedAnswers({}, default="no"), lang="en")
+    first = run.steps[0]
+    assert first.action_id == "A_RED" and first.selection["phase"] == "S1"
+    assert first.selection["top3"][0]["separation"] > 0
+    assert first.selection["chosen"]["separation"] == 0
+    assert first.selection["phases"]["S3"]["status"] == "skipped"
 
 
-def test_always_ask_is_chosen_even_when_A_is_zero(make_kb, base_kb_data, cfg):
-    base_kb_data["sources"]["sources"][0]["claims"][0]["quote"] = "test quote: always ask this"
-    base_kb_data["actions"]["actions"].append(
-        {"id": "A_MUST", "type": "history", "phase": "core", "text": {"en": "must?"}, "always_ask": True,
-         "always_ask_source": "S_T1/C1", "eligible_when": "F_TNUM = unknown", "updates": ["F_TNUM"], "burden": "low"})
+def test_s2_checks_most_dangerous_first_and_only_one_key_feature(make_kb, base_kb_data, cfg):
+    from cad.engine import Engine
+    from cad.select import select
+    from cad.state import FindingStore, Observation
+
+    base_kb_data["hypotheses"]["hypotheses"][0].update(urgency="high", key_features=["F_T2"])
+    base_kb_data["hypotheses"]["hypotheses"].append(
+        {"id": "H_EMERGENCY", "urgency": "emergency", "gate": "F_T1 = present",
+         "key_features": ["F_FAST", "F_SECOND"], "prove": [{"how": "t", "source": "S_T1/C1"}]})
+    for fid in ("F_FAST", "F_SECOND"):
+        base_kb_data["findings"]["findings"].append({"id": fid, "value_type": "boolean"})
+        base_kb_data["actions"]["actions"].append(
+            {"id": "A_" + fid, "type": "history", "text": {"en": "check?"},
+             "eligible_when": fid + " = unknown", "updates": [fid]})
     kb = make_kb(base_kb_data)
-    run = run_session(kb, cfg, MockExtractor(kb), "I have alpha sign", ScriptedAnswers({}, default="no"), lang="en")
-    assert run.steps[0].action_id == "A_MUST" and run.steps[0].selection["chosen"]["A"] == 0
-    assert "always_ask" in run.steps[0].selection["phase_reason"]
-
-
-def test_one_line_statement_gets_a_core_question(make_kb, base_kb_data, cfg):
-    """A core action with eligible_when '<finding> = unknown' is asked even when nothing in the statement maps."""
-    kb = make_kb(_phased(base_kb_data))
-    run = run_session(kb, cfg, MockExtractor(kb), "something unrelated", ScriptedAnswers({}, default="no"),
-                      lang="en")
-    assert len(run.steps) >= 1 and run.steps[0].selection["phase"] in ("safety", "core")
-
-
-def test_coverage_first_prefers_untested_must_not_miss():
-    from cad.config import load_config
-    from cad.kb import load_kb
-    from conftest import ROOT
-    kb = load_kb(ROOT / "kb")
-    v = "من توی هفته اخیر 3 شب نصف شب از خواب پریدم و احساس میکنم داشتم هوشیاری از دست میدادم و دلهره داشتم، ولی بیهوش نشدم."
-    run = run_session(kb, load_config(), MockExtractor(kb), v, ScriptedAnswers({}, "نمی‌دونم"), lang="fa",
-                      intake={"age": 30, "sex": "female"})
-    disc = [s for s in run.steps if s.selection["phase"] == "discriminating"]
-    assert disc and "coverage-first" in disc[0].selection["phase_reason"]
-    # the first two discriminating questions test two different must-not-miss hypotheses
-    from cad.select import action_groups
-    g = action_groups(kb)
-    assert g[disc[0].action_id] != g[disc[1].action_id]
+    store = FindingStore()
+    store.update(Observation("F_T1", "present", span="alpha sign"))
+    first = select(kb, Engine(kb), store, set(), 0, cfg)
+    second = select(kb, Engine(kb), store, {"A_F_FAST"}, 1, cfg)
+    assert first.phase == second.phase == "S2"
+    assert first.chosen.action_id == "A_F_FAST"
+    assert second.chosen.action_id == "A_T2"
 
 
 def test_history_only_cap_is_traced(make_kb, base_kb_data, cfg):

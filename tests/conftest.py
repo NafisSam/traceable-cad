@@ -28,7 +28,7 @@ BASE = {
     ]},
     "hypotheses": {"hypotheses": [
         {"id": "H_T1", "display": {"en": "Test hyp 1", "fa": "فرضیه آزمایشی"}, "urgency": "routine",
-         "base_tier": "x", "gate": "F_T1 = present", "prove": [{"how": "test", "source": "S_T1/C1"}]},
+         "base_tier": "x", "next_steps": ["P_T1"], "gate": "F_T1 = present", "prove": [{"how": "test", "source": "S_T1/C1"}]},
     ]},
     "actions": {"actions": [
         {"id": "A_T2", "type": "history", "text": {"en": "Beta?", "fa": "بتا؟"}, "eligible_when": "F_T2 = unknown",
